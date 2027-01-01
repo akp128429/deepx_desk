@@ -9,6 +9,7 @@ test -s "$APP/Contents/Resources/AppIcon.icns"
 test -x "$APP/Contents/Resources/llama-server"
 lipo "$APP/Contents/Resources/llama-server" -verify_arch x86_64
 file "$APP/Contents/Resources/llama-server" | grep -q 'x86_64'
+"$APP/Contents/Resources/llama-server" --version >/dev/null
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$APP/Contents/Info.plist")" = "AppIcon"
 test -s "$APP/Contents/PkgInfo"
 plutil -lint "$APP/Contents/Info.plist"
