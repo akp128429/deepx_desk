@@ -216,6 +216,12 @@ import Foundation
   case "prepare_click":
    guard let x = args["x"] as? Double, let y = args["y"] as? Double, x >= 0, y >= 0, x < 20000, y < 20000 else { return "ERROR: valid x and y coordinates are required." }
    pendingAction = PendingAction(detail: "MCP request: click (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y)); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+  case "prepare_scroll":
+   guard let delta = (args["delta_y"] as? NSNumber)?.intValue, abs(delta) <= 5000, delta != 0 else { return "ERROR: delta_y must be between -5000 and 5000 and non-zero." }
+   pendingAction = PendingAction(detail: "MCP request: vertical scroll \\(delta)", scrollDelta: delta); return "Prepared. Approve this exact action in DeepX Jarvis."
+  case "prepare_key":
+   guard let key = args["key"] as? String, !key.isEmpty, key.count <= 20 else { return "ERROR: key is required." }
+   pendingAction = PendingAction(detail: "MCP request: key press " + key, keyToPress: key); return "Prepared. Approve this exact action in DeepX Jarvis."
   case "prepare_type_text":
    guard let text = args["text"] as? String, !text.isEmpty, text.count <= 2000 else { return "ERROR: text must contain 1–2,000 characters." }
    pendingAction = PendingAction(detail: "MCP request: type " + String(text.prefix(120)), textToType: text); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
