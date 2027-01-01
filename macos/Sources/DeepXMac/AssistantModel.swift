@@ -91,6 +91,14 @@ import Foundation
    }
    return
   }
+  if name == "list_directory" || name == "read_text_file" {
+   guard let path = args["path"] as? String else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: path is required."); return }
+   do {
+    let result = name == "list_directory" ? try files.listDirectory(path) : try files.readTextFile(path)
+    gemini.sendToolResponse(id: callID, name: name, result: String(result.prefix(12000)))
+   } catch { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: " + error.localizedDescription) }
+   return
+  }
   if name == "inspect_accessibility_tree" {
    gemini.sendToolResponse(id: callID, name: name, result: String(accessibility.treeSummary().prefix(12000)))
    return
@@ -155,6 +163,12 @@ import Foundation
   switch name {
   case "get_status": return status
   case "read_screen": readScreen(); return "Screen capture requested. OCR result will appear in the DeepX Jarvis window."
+  case "list_directory":
+   guard let path = args["path"] as? String else { return "ERROR: path is required." }
+   return (try? files.listDirectory(path)) ?? "ERROR: Could not list directory."
+  case "read_text_file":
+   guard let path = args["path"] as? String else { return "ERROR: path is required." }
+   return (try? files.readTextFile(path)) ?? "ERROR: Could not read file or path is blocked."
   case "inspect_focus": return desktop.focusedElementSummary()
   case "inspect_accessibility_tree": return accessibility.treeSummary()
   case "prepare_press_element":
@@ -226,7 +240,7 @@ import Foundation
  func submitCommand() {
   let value = command.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !value.isEmpty else { return }
-  if geminiConnected && !value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("click ") && !value.lowercased().hasPrefix("type ") && value.lowercased() != "inspect focus" && value.lowercased() != "tree" && value.lowercased() != "inspect app" && !value.lowercased().hasPrefix("press ") && !value.lowercased().hasPrefix("set ") && !value.lowercased().hasPrefix("create folder ") && !value.lowercased().hasPrefix("copy ") && !value.lowercased().hasPrefix("move ") && !value.lowercased().hasPrefix("trash ") && !["screen", "read screen", "read my screen"].contains(value.lowercased()) { appendConversation("You: " + value); gemini.sendText(value); command = ""; return }
+  if geminiConnected && !value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("click ") && !value.lowercased().hasPrefix("type ") && value.lowercased() != "inspect focus" && value.lowercased() != "tree" && value.lowercased() != "inspect app" && !value.lowercased().hasPrefix("press ") && !value.lowercased().hasPrefix("set ") && !value.lowercased().hasPrefix("create folder ") && !value.lowercased().hasPrefix("copy ") && !value.lowercased().hasPrefix("move ") && !value.lowercased().hasPrefix("trash ") && !value.lowercased().hasPrefix("list ") && !value.lowercased().hasPrefix("read file ") && !["screen", "read screen", "read my screen"].contains(value.lowercased()) { appendConversation("You: " + value); gemini.sendText(value); command = ""; return }
   if value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("open path ") {
    let name = String(value.dropFirst(5))
    pendingAction = PendingAction(detail: "Open \(name)", appName: name)
@@ -235,6 +249,12 @@ import Foundation
    if parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]), x >= 0, y >= 0, x < 20000, y < 20000 {
     pendingAction = PendingAction(detail: "Click screen position (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y))
    } else { status = "Use: click X Y (screen coordinates from the top-left)." }
+  } else if value.lowercased().hasPrefix("list ") {
+   let path = String(value.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+   status = (try? files.listDirectory(path)) ?? "Could not list that directory."
+  } else if value.lowercased().hasPrefix("read file ") {
+   let path = String(value.dropFirst(10)).trimmingCharacters(in: .whitespaces)
+   status = (try? files.readTextFile(path)) ?? "Could not read that text file or path is blocked."
   } else if value.lowercased().hasPrefix("open path ") {
    let path = String(value.dropFirst(10)).trimmingCharacters(in: .whitespaces)
    pendingAction = PendingAction(detail: "Open file or folder: " + path, fileOperation: "open", path1: path)
