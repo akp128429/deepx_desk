@@ -128,7 +128,7 @@ import Foundation
  func submitCommand() {
   let value = command.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !value.isEmpty else { return }
-  if geminiConnected && !value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("click ") && !value.lowercased().hasPrefix("type ") && value.lowercased() != "inspect focus" && !["screen", "read screen", "read my screen"].contains(value.lowercased()) { conversation.append("You: " + value); gemini.sendText(value); command = ""; return }
+  if geminiConnected && !value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("click ") && !value.lowercased().hasPrefix("type ") && value.lowercased() != "inspect focus" && value.lowercased() != "tree" && value.lowercased() != "inspect app" && !value.lowercased().hasPrefix("press ") && !value.lowercased().hasPrefix("set ") && !["screen", "read screen", "read my screen"].contains(value.lowercased()) { conversation.append("You: " + value); gemini.sendText(value); command = ""; return }
   if value.lowercased().hasPrefix("open ") {
    let name = String(value.dropFirst(5))
    pendingAction = PendingAction(detail: "Open \(name)", appName: name)
@@ -142,6 +142,18 @@ import Foundation
    if !text.isEmpty { pendingAction = PendingAction(detail: "Type: \(text.prefix(120))", textToType: text) }
   } else if value.lowercased() == "inspect focus" {
    status = desktop.focusedElementSummary()
+  } else if value.lowercased() == "tree" || value.lowercased() == "inspect app" {
+   status = accessibility.treeSummary()
+  } else if value.lowercased().hasPrefix("press ") {
+   let target = String(value.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+   if !target.isEmpty { pendingAction = PendingAction(detail: "Press accessibility element “" + target + "”", axTarget: target, axAction: "press") }
+  } else if value.lowercased().hasPrefix("set ") {
+   let raw = String(value.dropFirst(4))
+   if let split = raw.range(of: "=") {
+    let target = String(raw[..<split.lowerBound]).trimmingCharacters(in: .whitespaces)
+    let newValue = String(raw[split.upperBound...])
+    if !target.isEmpty { pendingAction = PendingAction(detail: "Set “" + target + "” to “" + newValue.prefix(100) + "”", textToType: newValue, axTarget: target, axAction: "set") }
+   } else { status = "Use: set exact-accessibility-label=value" }
   } else if ["screen", "read screen", "read my screen"].contains(value.lowercased()) { readScreen() }
   else { status = "Supported now: Gemini Live voice, screen OCR, accessibility tree, inspect focus, open app, click, type, press and set value. Desktop actions wait for approval."; history.insert(value, at: 0) }
   command = ""
