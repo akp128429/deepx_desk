@@ -16,7 +16,7 @@ The current branch contains:
 
 - Native SwiftUI dashboard, menu-bar item and floating companion panel.
 - Six original companion visual designs with bundled WebP animation states. These are animated 2D assets, **not original interactive 3D meshes**.
-- Gemini Live WebSocket voice session, microphone/audio playback, transcription hooks, function calls and Keychain storage for the API key.
+- Gemini Live WebSocket voice session, microphone/audio playback, transcription hooks, function calls and Keychain storage for the API key.\n- On-device Qwen 3 0.6B, Meta Llama 3.2 1B and Gemma 3 1B GGUF model choices, downloaded on demand and run through a bundled Intel x86_64 CPU llama.cpp server. Local text chat is used when Gemini Live is disconnected.
 - On-demand screen capture and Vision OCR.
 - Accessibility tree/focused-element inspection and AX press/value interaction.
 - Approval-gated app launch, click, text entry, accessibility actions and file operations.
@@ -42,7 +42,7 @@ scripts/build-dmg.sh
 
 The build is ad-hoc signed for local testing. It is not Developer ID notarized unless a future release explicitly configures and verifies notarization. On first open, macOS may require Finder → right-click the app → Open.
 
-## Permissions
+## Local models\n\nOpen **On-device AI models** in the dashboard, select Qwen, Meta Llama or Gemma, download the selected quantized GGUF weights, then choose **Start local AI**. The runtime is bundled in the Intel DMG; model weights are optional downloads stored under `~/Library/Application Support/DeepXJarvis/Models`. Local chat uses a loopback-only server on `127.0.0.1:18089`; it is not exposed to the network. Stop local AI to release memory. On an 8 GB Intel Mac, start with Qwen 0.6B; 1B models use more memory and CPU time. Local models currently provide text chat, not Gemini Live duplex audio, screen vision, or autonomous tool calling. Desktop commands remain in the approval-gated native workflow. Model licenses/terms are provided by their respective publishers; review them before use.\n\n## Permissions
 
 The user must grant required permissions in System Settings → Privacy & Security, including Accessibility, Screen Recording and Microphone. DeepX Jarvis cannot bypass macOS TCC consent. After granting permissions, use Check permissions in the app.
 
