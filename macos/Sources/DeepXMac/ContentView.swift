@@ -7,6 +7,7 @@ struct ContentView: View {
  @State private var confirmClearChats = false
  @State private var editingMemoryOld = ""
  @State private var editingMemoryNew = ""
+ @State private var confirmUndo = false
  var body: some View {
   VStack(spacing: 0) {
    HStack(spacing: 12) {
@@ -100,6 +101,9 @@ struct ContentView: View {
         Button("Cancel") { editingMemoryOld = ""; editingMemoryNew = "" }
        }
       }
+      if !model.undoDescription.isEmpty {
+       HStack { Text("Undo available: " + model.undoDescription).font(.caption).foregroundColor(.secondary); Button("Undo last file action") { confirmUndo = true } }
+      }
       HStack {
        Button("Export local data") { model.exportLocalData() }
        Button("Clear chat history", role: .destructive) { confirmClearChats = true }
@@ -112,6 +116,10 @@ struct ContentView: View {
      } message: {
       Text("This permanently deletes local memory records from this Mac. Export first if you need a copy.")
      }
+     .confirmationDialog("Undo the last file operation?", isPresented: $confirmUndo, titleVisibility: .visible) {
+      Button("Undo file operation", role: .destructive) { model.undoLastFileAction() }
+      Button("Cancel", role: .cancel) {}
+     } message: { Text("Undo will not overwrite existing files. If the original path is occupied or the folder is no longer empty, the operation will safely fail.") }
      .confirmationDialog("Clear all local chat history?", isPresented: $confirmClearChats, titleVisibility: .visible) {
       Button("Clear chat history", role: .destructive) { model.clearConversationHistory() }
       Button("Cancel", role: .cancel) {}
