@@ -10,6 +10,8 @@ import Foundation
  @Published var pendingAction: PendingAction?
  @Published var history: [String] = []
  @Published var accessibilityGranted = AXIsProcessTrusted()
+ @Published var screenRecordingGranted = CGPreflightScreenCaptureAccess()
+ @Published var microphoneGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
  @Published var isListening = false
  @Published var memoryDraft = ""
  @Published var memories: [String] = []
@@ -32,7 +34,17 @@ import Foundation
 
  func refreshPermissions() {
   accessibilityGranted = AXIsProcessTrusted()
-  status = accessibilityGranted ? "Accessibility permission is enabled." : "Enable DeepX Jarvis in System Settings → Privacy & Security → Accessibility."
+  screenRecordingGranted = CGPreflightScreenCaptureAccess()
+  microphoneGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+  status = "Permissions — Accessibility: \\(accessibilityGranted ? "enabled" : "required"), Screen Recording: \\(screenRecordingGranted ? "enabled" : "required"), Microphone: \\(microphoneGranted ? "enabled" : "required")."
+ }
+ func requestPermissions() {
+  let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+  accessibilityGranted = AXIsProcessTrustedWithOptions(options)
+  screenRecordingGranted = CGRequestScreenCaptureAccess()
+  AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in Task { @MainActor in self?.microphoneGranted = granted } }
+  SFSpeechRecognizer.requestAuthorization { _ in }
+  status = "macOS permission requests opened. Approve them in System Settings, then press Check permissions."
  }
  func startListening() {
   guard !isListening else { return }
