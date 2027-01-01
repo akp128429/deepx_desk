@@ -16,7 +16,7 @@ This document distinguishes existing implementation from work that must be compl
 - [x] On-demand screen capture and Vision OCR.
 - [x] Accessibility tree inspection, focused-element inspection, AXPress and AXValue operations.
 - [x] Approval-gated app launch, single/right/double click, interpolated drag path, scrolling, keyboard, typing, accessibility actions and file operations.
-- [x] Optional persistent opt-in for routine navigation (app launch, scroll, safe navigation keys); typing, clicks, file changes and external submissions still require explicit approval.
+- [x] Persistent remembered approvals for safe navigation (app launch, browser URL open, open path, scroll, safe navigation keys) enabled by default with a revoke control.\n- [x] Per-category remember-once grants for app/file navigation, folder creation and copy/move after explicit approval; voice phrases approve/reject/approve always are accepted from dictation and Gemini input transcription.\n- [x] Sensitive typing, screen clicks, Trash, memory deletion and external submissions remain fresh-approval actions; macOS TCC/Automation permission prompts remain OS-controlled.\n- [x] Local reusable skill library: create/update/delete named workflow instructions, persist on device, run with Gemini Live or local Qwen/Llama/Gemma; skill text cannot bypass action approvals.
 - [x] Local SQLite WAL memory and chat-history search.
 - [x] Authenticated loopback MCP endpoint bound to 127.0.0.1, with live bearer-token rotation and revocation controls.
 - [x] Basic app bundle, Intel architecture, DMG packaging and CI smoke test.
