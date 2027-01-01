@@ -22,12 +22,14 @@ final class GeminiLiveSession: NSObject {
     private var onText: (String) -> Void = { _ in }
     private var onStatus: (String) -> Void = { _ in }
     private var onAudioActivity: (Bool) -> Void = { _ in }
+    private var onAudioLevel: (Float) -> Void = { _ in }
     private var onToolCall: (String, [String: Any], String?) -> Void = { _, _, _ in }
 
     func connect(apiKey: String, model: String, systemPrompt: String,
                  onText: @escaping (String) -> Void,
                  onStatus: @escaping (String) -> Void,
                  onAudioActivity: @escaping (Bool) -> Void = { _ in },
+                 onAudioLevel: @escaping (Float) -> Void = { _ in },
                  onToolCall: @escaping (String, [String: Any], String?) -> Void = { _, _, _ in }) {
         if !automaticReconnectInProgress { reconnectAttempts = 0 }
         disconnect()
@@ -37,6 +39,7 @@ final class GeminiLiveSession: NSObject {
         self.onText = onText
         self.onStatus = onStatus
         self.onAudioActivity = onAudioActivity
+        self.onAudioLevel = onAudioLevel
         self.onToolCall = onToolCall
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             onStatus("Gemini API key is required.")
@@ -131,6 +134,7 @@ final class GeminiLiveSession: NSObject {
         session?.invalidateAndCancel()
         session = nil
         onAudioActivity(false)
+        onAudioLevel(0)
     }
 
     func sendToolResponse(id: String?, name: String, result: String) {
@@ -161,6 +165,7 @@ final class GeminiLiveSession: NSObject {
                 onText: self.onText,
                 onStatus: self.onStatus,
                 onAudioActivity: self.onAudioActivity,
+                onAudioLevel: self.onAudioLevel,
                 onToolCall: self.onToolCall
             )
             self.automaticReconnectInProgress = false
@@ -183,6 +188,7 @@ final class GeminiLiveSession: NSObject {
             case .failure(let error):
                 self.connected = false
                 self.onAudioActivity(false)
+                self.onAudioLevel(0)
                 self.scheduleReconnect(reason: "Gemini Live disconnected: \(error.localizedDescription)")
             case .success(let message):
                 switch message {
@@ -260,6 +266,7 @@ final class GeminiLiveSession: NSObject {
         if content["interrupted"] as? Bool == true {
             player?.stop()
             onAudioActivity(false)
+            onAudioLevel(0)
         }
         if content["turnComplete"] as? Bool == true {
             onStatus("Gemini finished its response.")
@@ -336,13 +343,23 @@ final class GeminiLiveSession: NSObject {
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(data.count / 2)),
               let channel = buffer.floatChannelData?[0] else { return }
         let samples = data.count / 2
+        var energy: Double = 0
         data.withUnsafeBytes { raw in
             let input = raw.bindMemory(to: Int16.self)
-            for i in 0..<samples { channel[i] = Float(Int16(littleEndian: input[i])) / 32768.0 }
+            for i in 0..<samples {
+                let sample = Float(Int16(littleEndian: input[i])) / 32768.0
+                channel[i] = sample
+                energy += Double(sample * sample)
+            }
         }
         buffer.frameLength = AVAudioFrameCount(samples)
+        let rms = samples > 0 ? Float(sqrt(energy / Double(samples))) : 0
         onAudioActivity(true)
-        player.scheduleBuffer(buffer) { [weak self] in self?.onAudioActivity(false) }
+        onAudioLevel(min(1, rms * 5.5))
+        player.scheduleBuffer(buffer) { [weak self] in
+            self?.onAudioActivity(false)
+            self?.onAudioLevel(0)
+        }
         if !player.isPlaying { player.play() }
     }
 }
