@@ -14,7 +14,9 @@ let package = Package(
                 .linkedFramework("AppKit"),
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("Vision"),
-                .linkedFramework("ImageIO")
+                .linkedFramework("ImageIO"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("Speech")
             ]
         )
     ]
