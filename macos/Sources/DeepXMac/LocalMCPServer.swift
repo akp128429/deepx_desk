@@ -56,9 +56,9 @@ final class LocalMCPServer {
         var buffer = [UInt8](repeating: 0, count: 8192)
         var headerEnd: Range<Data.Index>?
         while data.count < 1_100_000 && headerEnd == nil {
-            let n = Darwin.recv(fd, &buffer, buffer.count, 0)
+            let n = buffer.withUnsafeMutableBytes { Darwin.recv(fd, $0.baseAddress, $0.count, 0) }
             if n <= 0 { return }
-            data.append(buffer, count: n)
+            data.append(contentsOf: buffer.prefix(n))
             headerEnd = data.range(of: Data([13,10,13,10]))
         }
         guard let split = headerEnd,
