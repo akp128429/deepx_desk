@@ -18,8 +18,10 @@ struct ContentView: View {
      HStack(alignment: .top, spacing: 18) {
       VStack(alignment: .leading, spacing: 12) {
        Text("Your Mac, under your control").font(.title2.bold())
-       Label(model.accessibilityGranted ? "Accessibility enabled" : "Accessibility permission required", systemImage: model.accessibilityGranted ? "checkmark.shield.fill" : "lock.shield").font(.caption).foregroundColor(model.accessibilityGranted ? .green : .orange)
-       Button("Check macOS permissions") { model.refreshPermissions() }
+       Label("Accessibility: " + (model.accessibilityGranted ? "enabled" : "required"), systemImage: "hand.raised").font(.caption)
+       Label("Screen Recording: " + (model.screenRecordingGranted ? "enabled" : "required"), systemImage: "rectangle.dashed.badge.record").font(.caption)
+       Label("Microphone: " + (model.microphoneGranted ? "enabled" : "required"), systemImage: "mic").font(.caption)
+       HStack { Button("Request permissions") { model.requestPermissions() }; Button("Check permissions") { model.refreshPermissions() } }
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
       }.frame(maxWidth: .infinity, alignment: .leading)
