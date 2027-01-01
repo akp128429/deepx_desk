@@ -33,7 +33,7 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 
 ### B. Voice and conversation reliability
 - [ ] Verify the selected Gemini Live model ID and wire protocol against current official API docs before release.
-- [ ] Implement bounded reconnect with exponential backoff, jitter, GoAway handling, session resumption, cancellation and duplicate-message protection.
+- [x] Implement bounded exponential reconnect, GoAway handling, Keychain session-resumption handle and retry-budget reset after a stable 30-second connection.\n- [ ] Add jitter, duplicate-message protection and full sleep/wake/device interruption recovery.
 - [ ] Handle microphone device changes, sleep/wake, permission revocation, audio route changes, interruptions and output-device changes.
 - [ ] Add push-to-talk and hands-free modes, mute indicator, explicit stop control and visible recording status.
 - [ ] Add conversation persistence, new-chat/delete/export controls and bounded context compaction.
@@ -78,8 +78,8 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 
 ### H. Safety and auditability
 - [ ] Every action must show exact target, operation and relevant content before approval.
-- [ ] Approval must expire, be single-use and be invalidated if target state changes.
-- [ ] Add action history with timestamp, result, failure reason and recovery guidance.
+- [x] Approval expires automatically after 60 seconds, is single-use and can be cancelled before execution.\n- [ ] Revalidate target state/focus before all coordinate and app-specific actions.
+- [x] Add timestamped approval/rejection/cancellation/expiry/success/failure entries to local history and persist them in SQLite chat-history storage.\n- [ ] Add detailed recovery guidance and robust undo for reversible operations.
 - [ ] Add cancel/stop-all control and interrupt active voice/automation immediately.
 - [ ] Never implement unrestricted shell execution or hidden privilege escalation.
 - [ ] Ask for macOS-native permission using supported OS prompts; the user must grant it in System Settings.
