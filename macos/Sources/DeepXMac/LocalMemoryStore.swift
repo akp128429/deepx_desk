@@ -1,0 +1,64 @@
+import Foundation
+import SQLite3
+
+final class LocalMemoryStore {
+    private var db: OpaquePointer?
+    private let lock = NSLock()
+    private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    init() throws {
+        let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("DeepXJarvis", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let path = root.appendingPathComponent("memory.sqlite").path
+        guard sqlite3_open(path, &db) == SQLITE_OK else { throw failure("Could not open local memory database.") }
+        try execute("PRAGMA journal_mode=WAL;")
+        try execute("PRAGMA busy_timeout=3000;")
+        try execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, created_at REAL NOT NULL);")
+    }
+
+    deinit { sqlite3_close(db) }
+
+    func save(_ raw: String) throws {
+        let body = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty, body.count <= 1000 else { throw failure("Memory must be 1–1,000 characters.") }
+        let secret = try NSRegularExpression(pattern: "(?i)\\b(password|passcode|otp|one.time.password|api[_ -]?key|secret|bearer|private key)\\b")
+        let range = NSRange(body.startIndex..., in: body)
+        guard secret.firstMatch(in: body, range: range) == nil else { throw failure("This looks like a secret or credential. It was not saved.") }
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "INSERT INTO memories(body, created_at) VALUES(?, ?)", -1, &statement, nil) == SQLITE_OK else {
+            throw failure("Could not prepare memory insert.")
+        }
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_text(statement, 1, body, -1, transient)
+        sqlite3_bind_double(statement, 2, Date().timeIntervalSince1970)
+        guard sqlite3_step(statement) == SQLITE_DONE else { throw failure("Could not save memory.") }
+    }
+
+    func recent(limit: Int = 20) -> [String] {
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT body FROM memories ORDER BY id DESC LIMIT ?", -1, &statement, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_int(statement, 1, Int32(max(1, min(limit, 100))))
+        var rows: [String] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let value = sqlite3_column_text(statement, 0) { rows.append(String(cString: value)) }
+        }
+        return rows
+    }
+
+    private func execute(_ sql: String) throws {
+        var error: UnsafeMutablePointer<Int8>?
+        guard sqlite3_exec(db, sql, nil, nil, &error) == SQLITE_OK else {
+            let message = error.map { String(cString: $0) } ?? "SQLite operation failed."
+            sqlite3_free(error)
+            throw failure(message)
+        }
+    }
+
+    private func failure(_ message: String) -> NSError {
+        NSError(domain: "DeepXMemory", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+}
