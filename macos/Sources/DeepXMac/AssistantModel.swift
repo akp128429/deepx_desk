@@ -81,6 +81,12 @@ import Foundation
  }
 
  func handleGeminiTool(_ name: String, _ args: [String: Any], _ callID: String?) {
+  if name == "recall_memory" || name == "search_past_chats" {
+   let query = args["query"] as? String ?? ""
+   let hits = name == "recall_memory" ? (memoryStore?.searchMemories(query) ?? []) : (memoryStore?.searchChat(query) ?? [])
+   gemini.sendToolResponse(id: callID, name: name, result: hits.isEmpty ? "No matching local records were found." : hits.joined(separator: "\\n"))
+   return
+  }
   if name == "read_screen" {
    screen.readVisibleScreen { [weak self] result in
     Task { @MainActor in
@@ -116,6 +122,12 @@ import Foundation
   }
   let action: PendingAction?
   switch name {
+  case "remember_fact":
+   guard let fact = args["fact"] as? String, !fact.isEmpty, fact.count <= 1000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: fact must contain 1–1,000 characters."); return }
+   action = PendingAction(detail: "Gemini asks to save this local memory: " + String(fact.prefix(140)), memoryOperation: "save", memoryContent: fact, geminiToolCallID: callID, geminiToolName: name)
+  case "forget_memory":
+   guard let fact = args["exact_fact"] as? String, !fact.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: exact_fact is required."); return }
+   action = PendingAction(detail: "Gemini asks to delete this exact local memory: " + String(fact.prefix(140)), memoryOperation: "delete", memoryContent: fact, geminiToolCallID: callID, geminiToolName: name)
   case "open_app":
    guard let app = args["app_name"] as? String, !app.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: app_name is required."); return }
    action = PendingAction(detail: "Gemini requests opening app: " + app, appName: app, geminiToolCallID: callID, geminiToolName: name)
@@ -306,7 +318,13 @@ import Foundation
    return
   }
   do {
-   if let appName = action.appName { try apps.open(appName) }
+   if let memoryOp = action.memoryOperation, let fact = action.memoryContent {
+    guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 4, userInfo: [NSLocalizedDescriptionKey: "Local memory is unavailable."]) }
+    if memoryOp == "save" { try memoryStore.save(fact) }
+    else if memoryOp == "delete" { try memoryStore.deleteExactMemory(fact) }
+    loadMemories()
+   }
+   else if let appName = action.appName { try apps.open(appName) }
    else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
    else if let op = action.fileOperation, let path = action.path1 {
     switch op {
@@ -350,4 +368,6 @@ struct PendingAction: Identifiable {
  var path2: String? = nil
  var geminiToolCallID: String? = nil
  var geminiToolName: String? = nil
+ var memoryOperation: String? = nil
+ var memoryContent: String? = nil
 }
