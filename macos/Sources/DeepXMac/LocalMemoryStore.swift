@@ -126,6 +126,47 @@ final class LocalMemoryStore {
         guard sqlite3_step(statement) == SQLITE_DONE, sqlite3_changes(db) > 0 else { throw failure("No exact matching memory was found.") }
     }
 
+
+    func deleteAllMemories() throws {
+        lock.lock(); defer { lock.unlock() }
+        try execute("DELETE FROM memories;")
+    }
+
+    func deleteAllChatHistory() throws {
+        lock.lock(); defer { lock.unlock() }
+        try execute("DELETE FROM chat_history;")
+    }
+
+    func exportJSON() throws -> Data {
+        lock.lock(); defer { lock.unlock() }
+        var memoriesOut: [[String: Any]] = []
+        var chatsOut: [[String: Any]] = []
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT id, body, created_at FROM memories ORDER BY id ASC", -1, &statement, nil) == SQLITE_OK else {
+            throw failure("Could not prepare memory export.")
+        }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            let body = sqlite3_column_text(statement, 1).map { String(cString: $0) } ?? ""
+            memoriesOut.append(["id": sqlite3_column_int64(statement, 0), "body": body, "created_at": sqlite3_column_double(statement, 2)])
+        }
+        sqlite3_finalize(statement)
+        statement = nil
+        guard sqlite3_prepare_v2(db, "SELECT id, line, created_at FROM chat_history ORDER BY id ASC", -1, &statement, nil) == SQLITE_OK else {
+            throw failure("Could not prepare chat export.")
+        }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            let line = sqlite3_column_text(statement, 1).map { String(cString: $0) } ?? ""
+            chatsOut.append(["id": sqlite3_column_int64(statement, 0), "line": line, "created_at": sqlite3_column_double(statement, 2)])
+        }
+        sqlite3_finalize(statement)
+        return try JSONSerialization.data(withJSONObject: [
+            "format": "deepx-jarvis-local-export-v1",
+            "exported_at": Date().timeIntervalSince1970,
+            "memories": memoriesOut,
+            "chat_history": chatsOut
+        ], options: [.prettyPrinted, .sortedKeys])
+    }
+
     private func execute(_ sql: String) throws {
         var error: UnsafeMutablePointer<Int8>?
         guard sqlite3_exec(db, sql, nil, nil, &error) == SQLITE_OK else {
