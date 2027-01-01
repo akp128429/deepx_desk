@@ -13,6 +13,7 @@ import Foundation
  @Published var isListening = false
  private let screen = ScreenUnderstanding()
  private let apps = MacAppController()
+ private let desktop = MacDesktopController()
  private let voiceInput = VoiceInputController()
  private let voiceOutput = VoiceOutputController()
 
@@ -58,6 +59,16 @@ import Foundation
   if value.lowercased().hasPrefix("open ") {
    let name = String(value.dropFirst(5))
    pendingAction = PendingAction(detail: "Open \(name)", appName: name)
+  } else if value.lowercased().hasPrefix("click ") {
+   let parts = value.split(separator: " ")
+   if parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]), x >= 0, y >= 0, x < 20000, y < 20000 {
+    pendingAction = PendingAction(detail: "Click screen position (\\(Int(x)), \\(Int(y)))", clickPoint: CGPoint(x: x, y: y))
+   } else { status = "Use: click X Y (screen coordinates from the top-left)." }
+  } else if value.lowercased().hasPrefix("type ") {
+   let text = String(value.dropFirst(5))
+   if !text.isEmpty { pendingAction = PendingAction(detail: "Type: \\(text.prefix(120))", textToType: text) }
+  } else if value.lowercased() == "inspect focus" {
+   status = desktop.focusedElementSummary()
   } else if ["screen", "read screen", "read my screen"].contains(value.lowercased()) { readScreen() }
   else { status = "This build currently supports voice transcription, spoken status, screen OCR and approval-gated app launching."; history.insert(value, at: 0) }
   command = ""
@@ -75,4 +86,4 @@ import Foundation
   status = "Rejected. Nothing was executed."
  }
 }
-struct PendingAction: Identifiable { let id = UUID(); let detail: String; let appName: String }
+struct PendingAction: Identifiable { let id = UUID(); let detail: String; var appName: String? = nil; var clickPoint: CGPoint? = nil; var textToType: String? = nil }
