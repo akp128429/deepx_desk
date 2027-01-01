@@ -50,7 +50,8 @@ struct SceneKitCompanionView: NSViewRepresentable {
             switch state {
             case "speaking":
                 mouth?.runAction(.repeatForever(.sequence([
-                    .scaleY(to: 0.95, duration: 0.10), .scaleY(to: 0.15, duration: 0.11)
+                    .customAction(duration: 0.10) { node, _ in node.scale.y = 0.95 },
+                    .customAction(duration: 0.11) { node, _ in node.scale.y = 0.15 }
                 ])))
                 root.runAction(.repeatForever(.sequence([
                     .rotateBy(x: 0, y: 0.045, z: 0, duration: 0.35),
@@ -135,8 +136,8 @@ private enum CompanionSceneFactory {
             root.addChildNode(eye)
             let blink = SCNAction.sequence([
                 .wait(duration: x < 0 ? 2.8 : 3.35),
-                .scaleY(to: 0.12, duration: 0.075),
-                .scaleY(to: 1.2, duration: 0.10),
+                .customAction(duration: 0.075) { node, _ in node.scale.y = 0.12 },
+                .customAction(duration: 0.10) { node, _ in node.scale.y = 1.2 },
                 .wait(duration: 0.12)
             ])
             eye.runAction(.repeatForever(blink))
@@ -161,7 +162,7 @@ private enum CompanionSceneFactory {
             for side: Float in [-1, 1] {
                 let wing = orb("wing", radius: 0.38, color: colors[2], scale: SCNVector3(0.35, 1.6, 0.18))
                 wing.position = SCNVector3(side * 0.72, 0.92, -0.12)
-                wing.eulerAngles.z = side * -0.55
+                wing.eulerAngles.z = CGFloat(side * -0.55)
                 root.addChildNode(wing)
             }
             let visor = orb("visor", radius: 0.30, color: colors[2], scale: SCNVector3(2.0, 0.28, 0.35))
