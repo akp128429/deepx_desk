@@ -60,11 +60,7 @@ import Foundation
   let server = LocalMCPServer { [weak self] name, args in
    let semaphore = DispatchSemaphore(value: 0)
    var response = "ERROR: Assistant unavailable."
-   DispatchQueue.main.async {
-    response = self?.handleMCP(name, args) ?? "ERROR: Assistant unavailable."
-    semaphore.signal()
-   }
-   _ = semaphore.wait(timeout: .now() + 8)
+   DispatchQueue.main.sync { response = self?.handleMCP(name, args) ?? "ERROR: Assistant unavailable." }
    return response
   }
   do { mcpToken = try server.start(); mcpServer = server; mcpRunning = true; status = "MCP server listening on 127.0.0.1:8789/mcp." }
@@ -87,7 +83,7 @@ import Foundation
    pendingAction = PendingAction(detail: "MCP request: open " + app, appName: app); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
   case "prepare_click":
    guard let x = args["x"] as? Double, let y = args["y"] as? Double, x >= 0, y >= 0, x < 20000, y < 20000 else { return "ERROR: valid x and y coordinates are required." }
-   pendingAction = PendingAction(detail: "MCP request: click (\\(Int(x)), \\(Int(y)))", clickPoint: CGPoint(x: x, y: y)); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+   pendingAction = PendingAction(detail: "MCP request: click (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y)); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
   case "prepare_type_text":
    guard let text = args["text"] as? String, !text.isEmpty, text.count <= 2000 else { return "ERROR: text must contain 1–2,000 characters." }
    pendingAction = PendingAction(detail: "MCP request: type " + String(text.prefix(120)), textToType: text); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
