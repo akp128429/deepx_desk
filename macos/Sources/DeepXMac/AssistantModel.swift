@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Combine
 import Foundation
+
 @MainActor final class AssistantModel: ObservableObject {
  @Published var command = ""
  @Published var status = "Ready — waiting for your instruction."
@@ -9,18 +10,43 @@ import Foundation
  @Published var pendingAction: PendingAction?
  @Published var history: [String] = []
  @Published var accessibilityGranted = AXIsProcessTrusted()
+ @Published var isListening = false
  private let screen = ScreenUnderstanding()
  private let apps = MacAppController()
+ private let voiceInput = VoiceInputController()
+ private let voiceOutput = VoiceOutputController()
+
  func refreshPermissions() {
   accessibilityGranted = AXIsProcessTrusted()
   status = accessibilityGranted ? "Accessibility permission is enabled." : "Enable DeepX Jarvis in System Settings → Privacy & Security → Accessibility."
  }
+ func startListening() {
+  guard !isListening else { return }
+  isListening = true
+  voiceInput.start(onText: { [weak self] text in
+   Task { @MainActor in self?.command = text }
+  }, onStatus: { [weak self] message in
+   Task { @MainActor in
+    self?.status = message
+    if message.hasPrefix("Voice recognition stopped") || message.contains("permission was not granted") { self?.isListening = false }
+   }
+  })
+ }
+ func stopListening() {
+  voiceInput.stop()
+  isListening = false
+  status = "Voice input stopped."
+ }
+ func speakStatus() { voiceOutput.speak(status) }
  func readScreen() {
   status = "Reading the visible screen…"
   screen.readVisibleScreen { [weak self] result in
    Task { @MainActor in
     switch result {
-    case .success(let text): self?.screenText = text; self?.status = text.isEmpty ? "No readable text found." : "Screen text captured."; self?.history.insert("Screen OCR completed", at: 0)
+    case .success(let text):
+     self?.screenText = text
+     self?.status = text.isEmpty ? "No readable text found." : "Screen text captured."
+     self?.history.insert("Screen OCR completed", at: 0)
     case .failure(let error): self?.status = error.localizedDescription
     }
    }
@@ -33,7 +59,7 @@ import Foundation
    let name = String(value.dropFirst(5))
    pendingAction = PendingAction(detail: "Open \(name)", appName: name)
   } else if ["screen", "read screen", "read my screen"].contains(value.lowercased()) { readScreen() }
-  else { status = "This foundation currently supports screen OCR and approval-gated app launching."; history.insert(value, at: 0) }
+  else { status = "This build currently supports voice transcription, spoken status, screen OCR and approval-gated app launching."; history.insert(value, at: 0) }
   command = ""
  }
  func approvePendingAction() {
@@ -44,7 +70,9 @@ import Foundation
  }
  func rejectPendingAction() {
   guard let action = pendingAction else { return }
-  history.insert("REJECTED · \(action.detail)", at: 0); pendingAction = nil; status = "Rejected. Nothing was executed."
+  history.insert("REJECTED · \(action.detail)", at: 0)
+  pendingAction = nil
+  status = "Rejected. Nothing was executed."
  }
 }
 struct PendingAction: Identifiable { let id = UUID(); let detail: String; let appName: String }
