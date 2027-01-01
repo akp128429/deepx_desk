@@ -9,6 +9,8 @@ import Foundation
 @MainActor final class AssistantModel: ObservableObject {
  @Published var command = ""
  @Published var trustRoutineActions = UserDefaults.standard.bool(forKey: "deepx.trustRoutineActions") { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
+ @Published private(set) var rememberedActionCategories = Set(UserDefaults.standard.stringArray(forKey: "deepx.rememberedActionCategories") ?? [])
+ let skillLibrary = SkillLibrary()
  @Published var undoDescription = FileUndoJournal.load()?.description ?? ""
  private var lastUndoOperation: (() throws -> Void)?
  @Published var status = "Ready — waiting for your instruction."
@@ -29,7 +31,7 @@ import Foundation
      self.gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "Approval expired. Nothing was executed.")
     }
    }
-   if trustRoutineActions && Self.isRoutineAction(action) {
+   if (trustRoutineActions && Self.isRoutineAction(action)) || rememberedActionCategories.contains(Self.actionCategory(action)) {
     DispatchQueue.main.async { [weak self] in
      guard let self, self.pendingAction?.id == action.id else { return }
      self.approvePendingAction()
@@ -90,7 +92,10 @@ import Foundation
   guard !isListening else { return }
   isListening = true
   voiceInput.start(onText: { [weak self] text in
-   Task { @MainActor in self?.command = text }
+   Task { @MainActor in
+    guard let self else { return }
+    if !self.handleVoiceApproval(text) { self.command = text }
+   }
   }, onStatus: { [weak self] message in
    Task { @MainActor in
     self?.status = message
@@ -118,7 +123,7 @@ import Foundation
    self?.status = message
    if message.contains("Gemini Live connected") || message.contains("Microphone streaming") { self?.geminiConnected = true }
    else if message.contains("connection lost") || message.contains("disconnected") || message.contains("socket closed") || message.contains("reconnect limit") || message.contains("Gemini Live error") { self?.geminiConnected = false; self?.isSpeaking = false; self?.audioLevel = 0 }
-  } }, onAudioActivity: { [weak self] speaking in Task { @MainActor in self?.isSpeaking = speaking } }, onAudioLevel: { [weak self] level in Task { @MainActor in self?.audioLevel = level } }, onToolCall: { [weak self] name, args, id in Task { @MainActor in self?.handleGeminiTool(name, args, id) } })
+  } }, onAudioActivity: { [weak self] speaking in Task { @MainActor in self?.isSpeaking = speaking } }, onAudioLevel: { [weak self] level in Task { @MainActor in self?.audioLevel = level } }, onUserTranscript: { [weak self] text in Task { @MainActor in _ = self?.handleVoiceApproval(text) } }, onToolCall: { [weak self] name, args, id in Task { @MainActor in self?.handleGeminiTool(name, args, id) } })
  }
 
  func handleGeminiTool(_ name: String, _ args: [String: Any], _ callID: String?) {
@@ -522,8 +527,55 @@ import Foundation
   else { status = "Supported: Gemini Live voice, screen OCR, AX tree, open app/path, click/type, press/set, create folder, copy, move and Trash. Desktop/file actions require approval."; history.insert(value, at: 0) }
   command = ""
  }
- func approvePendingAction() {
+ private static func actionCategory(_ action: PendingAction) -> String {
+  if action.appName != nil { return "openApp" }
+  if action.urlToOpen != nil { return "openURL" }
+  if action.scrollDelta != nil { return "scroll" }
+  if action.keyToPress != nil && isRoutineAction(action) { return "safeNavigationKey" }
+  if action.fileOperation == "open" { return "openPath" }
+  if action.fileOperation == "mkdir" { return "createFolder" }
+  if action.fileOperation == "copy" || action.fileOperation == "move" { return "copyMove" }
+  if action.clickPoint != nil || action.axAction == "press" { return "clickOrPress" }
+  if action.textToType != nil || action.axAction == "set" { return "typing" }
+  if action.fileOperation == "trash" { return "trash" }
+  if action.memoryOperation == "delete" { return "memoryDelete" }
+  return "other"
+ }
+ private static func canRemember(_ action: PendingAction) -> Bool {
+  return ["openApp", "openURL", "scroll", "safeNavigationKey", "openPath", "createFolder", "copyMove"].contains(actionCategory(action))
+ }
+ func approveAndRememberPendingAction() { approvePendingAction(remember: true) }
+ func handleVoiceApproval(_ phrase: String) -> Bool {
+  guard pendingAction != nil else { return false }
+  let normalized = phrase.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+  let reject = ["reject", "deny", "cancel", "no", "nahi", "nahin", "mat karo", "रद्द", "नहीं"]
+  if reject.contains(where: { normalized == $0 || normalized.hasPrefix($0 + " ") }) {
+   rejectPendingAction()
+   return true
+  }
+  let remember = ["approve always", "always approve", "remember approval", "hamesha approve", "hamesha manzoor", "हमेशा मंजूर"]
+  if remember.contains(where: { normalized.contains($0) }) {
+   approvePendingAction(remember: true)
+   return true
+  }
+  let approve = ["approve", "yes", "haan", "han", "manzoor", "मंजूर", "स्वीकृत", "कर दो", "हाँ"]
+  if approve.contains(where: { normalized == $0 || normalized.hasPrefix($0 + " ") }) {
+   approvePendingAction()
+   return true
+  }
+  return false
+ }
+ func approvePendingAction(remember: Bool = false) {
   guard let action = pendingAction else { return }
+  if remember {
+   guard Self.canRemember(action) else {
+    status = "This action is too sensitive for a permanent allow rule. Approve it once only."
+    return
+   }
+   let category = Self.actionCategory(action)
+   rememberedActionCategories.insert(category)
+   UserDefaults.standard.set(Array(rememberedActionCategories), forKey: "deepx.rememberedActionCategories")
+  }
   pendingAction = nil
   guard Date().timeIntervalSince(action.createdAt) <= 60 else {
    history.insert("EXPIRED · \(action.detail)", at: 0)
