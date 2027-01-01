@@ -22,13 +22,28 @@ final class MacDesktopController {
 
     func drag(from start: CGPoint, to end: CGPoint) throws {
         guard AXIsProcessTrusted() else { throw permissionError() }
+        guard [start.x, start.y, end.x, end.y].allSatisfy({ $0.isFinite && abs($0) < 20000 }) else {
+            throw NSError(domain: "DeepXDesktop", code: 11, userInfo: [NSLocalizedDescriptionKey: "Drag coordinates are invalid or outside the supported range."])
+        }
         guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left),
-              let moved = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: end, mouseButton: .left),
               let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left) else {
             throw NSError(domain: "DeepXDesktop", code: 10, userInfo: [NSLocalizedDescriptionKey: "Could not create drag events."])
         }
         down.post(tap: .cghidEventTap)
-        moved.post(tap: .cghidEventTap)
+        // Interpolate the pointer path so drag targets receive intermediate movement events.
+        let segments = 16
+        for step in 1...segments {
+            let t = CGFloat(step) / CGFloat(segments)
+            let point = CGPoint(x: start.x + (end.x - start.x) * t,
+                                y: start.y + (end.y - start.y) * t)
+            guard let moved = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged,
+                                      mouseCursorPosition: point, mouseButton: .left) else {
+                up.post(tap: .cghidEventTap)
+                throw NSError(domain: "DeepXDesktop", code: 12, userInfo: [NSLocalizedDescriptionKey: "Could not create an intermediate drag event."])
+            }
+            moved.post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: 0.004)
+        }
         up.post(tap: .cghidEventTap)
     }
 
