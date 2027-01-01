@@ -19,5 +19,14 @@ if [ "$WEBP_COUNT" -lt 60 ]; then
   echo "Expected at least 60 original companion WebP assets, found $WEBP_COUNT" >&2
   exit 1
 fi
+test -s "$APP/Contents/Resources/Companions/aura/aura_idle.webp"
 codesign --verify --deep "$APP"
-echo "PASS: Intel x86_64, Monterey-compatible app bundle, ICNS app icon, PkgInfo, signed bundle, $WEBP_COUNT original WebP assets."
+# Exercise the actual GUI launch path on the macOS CI desktop session and catch immediate crashes.
+open -a "$APP"
+sleep 8
+if ! pgrep -x DeepXMac >/dev/null; then
+  echo "DeepXMac exited during startup; launch regression detected." >&2
+  exit 1
+fi
+pkill -x DeepXMac || true
+echo "PASS: Intel x86_64, Monterey-compatible bundle, app icon, resources, signed app and GUI launch."
