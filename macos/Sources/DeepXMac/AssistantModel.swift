@@ -280,6 +280,14 @@ import Foundation
   memoryStore?.appendChat(line)
  }
  func loadMemories() { memories = memoryStore?.recent() ?? []; conversation = memoryStore?.recentChat() ?? [] }
+ func editMemory(old: String, new: String) {
+  do {
+   guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 8, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
+   try memoryStore.updateMemory(old: old, new: new)
+   loadMemories()
+   status = "Local memory updated."
+  } catch { status = "Could not update memory: " + error.localizedDescription }
+ }
  func saveMemory() {
   do {
    guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 2, userInfo: [NSLocalizedDescriptionKey: "Local memory database could not be opened."]) }
