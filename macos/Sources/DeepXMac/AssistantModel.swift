@@ -59,10 +59,7 @@ import Foundation
  func disconnectGemini() { gemini.disconnect(); geminiConnected = false; status = "Gemini Live disconnected." }
  func startMCP() {
   let server = LocalMCPServer { [weak self] name, args in
-   let semaphore = DispatchSemaphore(value: 0)
-   var response = "ERROR: Assistant unavailable."
-   DispatchQueue.main.sync { response = self?.handleMCP(name, args) ?? "ERROR: Assistant unavailable." }
-   return response
+   return DispatchQueue.main.sync { self?.handleMCP(name, args) ?? "ERROR: Assistant unavailable." }
   }
   do { mcpToken = try server.start(); mcpServer = server; mcpRunning = true; status = "MCP server listening on 127.0.0.1:8789/mcp." }
   catch { status = error.localizedDescription }
@@ -85,7 +82,7 @@ import Foundation
    pendingAction = PendingAction(detail: "MCP request: press accessibility element “" + target + "”", axTarget: target, axAction: "press"); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
   case "prepare_set_value":
    guard let target = args["target"] as? String, let value = args["value"] as? String, !target.isEmpty, value.count <= 2000 else { return "ERROR: target and value (max 2,000 characters) are required." }
-   pendingAction = PendingAction(detail: "MCP request: set “" + target + "” to “" + value.prefix(100) + "”", axTarget: target, axAction: "set", textToType: value); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+   pendingAction = PendingAction(detail: "MCP request: set “" + target + "” to “" + value.prefix(100) + "”", textToType: value, axTarget: target, axAction: "set"); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
   case "prepare_open_app":
    guard let app = args["name"] as? String, !app.isEmpty else { return "ERROR: name is required." }
    pendingAction = PendingAction(detail: "MCP request: open " + app, appName: app); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
@@ -160,7 +157,9 @@ import Foundation
   do {
    if let appName = action.appName { try apps.open(appName) }
    else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
-   else if let target = action.axTarget, action.axAction == "press" { try accessibility.press(target) }\n   else if let target = action.axTarget, action.axAction == "set", let value = action.textToType { try accessibility.setValue(target: target, value: value) }\n   else if let text = action.textToType { try desktop.typeText(text) }
+   else if let target = action.axTarget, action.axAction == "press" { try accessibility.press(target) }
+   else if let target = action.axTarget, action.axAction == "set", let value = action.textToType { try accessibility.setValue(target: target, value: value) }
+   else if let text = action.textToType { try desktop.typeText(text) }
    else { throw NSError(domain: "DeepXAction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown action."]) }
    status = "Approved and executed: \(action.detail)"
    history.insert("APPROVED · \(action.detail)", at: 0)
@@ -182,5 +181,7 @@ struct PendingAction: Identifiable {
  let createdAt = Date()
  var appName: String? = nil
  var clickPoint: CGPoint? = nil
- var textToType: String? = nil\n var axTarget: String? = nil\n var axAction: String? = nil
+ var textToType: String? = nil
+ var axTarget: String? = nil
+ var axAction: String? = nil
 }
