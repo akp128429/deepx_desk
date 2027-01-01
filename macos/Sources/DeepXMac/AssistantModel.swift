@@ -11,6 +11,7 @@ import Foundation
  @Published var trustRoutineActions = UserDefaults.standard.bool(forKey: "deepx.trustRoutineActions") { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
  @Published private(set) var rememberedActionCategories = Set(UserDefaults.standard.stringArray(forKey: "deepx.rememberedActionCategories") ?? [])
  let skillLibrary = SkillLibrary()
+ @Published private(set) var skills: [JarvisSkill] = []
  @Published var undoDescription = FileUndoJournal.load()?.description ?? ""
  private var lastUndoOperation: (() throws -> Void)?
  @Published var status = "Ready — waiting for your instruction."
@@ -70,7 +71,7 @@ import Foundation
  private var startupBackupAttempted = false
 
  private static func isRoutineAction(_ action: PendingAction) -> Bool {
-  if action.appName != nil || action.scrollDelta != nil { return true }
+  if action.appName != nil || action.urlToOpen != nil || action.scrollDelta != nil || action.fileOperation == "open" { return true }
   let safeKeys: Set<String> = ["tab", "escape", "up", "down", "left", "right", "home", "end", "pageup", "pagedown"]
   return action.keyToPress.map { safeKeys.contains($0.lowercased()) } ?? false
  }
@@ -231,6 +232,45 @@ import Foundation
   status = "Gemini proposed a desktop action. Review the exact details and approve or reject it."
  }
 
+ var canRememberPendingAction: Bool {
+  guard let action = pendingAction else { return false }
+  return Self.canRemember(action)
+ }
+ func saveSkill(name: String, instructions: String) {
+  do {
+   try skillLibrary.save(name: name, instructions: instructions)
+   skills = skillLibrary.skills
+   status = "Skill saved locally on this Mac: " + name
+  } catch { status = "Could not save skill: " + error.localizedDescription }
+ }
+ func deleteSkill(_ skill: JarvisSkill) {
+  skillLibrary.delete(skill.id)
+  skills = skillLibrary.skills
+  status = "Deleted local skill: " + skill.name
+ }
+ func runSkill(_ skill: JarvisSkill, task: String) {
+  let cleanTask = task.trimmingCharacters(in: .whitespacesAndNewlines)
+  guard !cleanTask.isEmpty else { status = "Enter the task for this skill first."; return }
+  let prompt = skillLibrary.prompt(for: skill, task: cleanTask)
+  appendConversation("You · Skill " + skill.name + ": " + cleanTask)
+  if geminiConnected {
+   gemini.sendText(prompt)
+   status = "Running skill with Gemini Live. Desktop actions remain approval-gated."
+  } else if localModels.isRunning {
+   status = "Running skill locally…"
+   let context = (memoryStore?.recent(limit: 10) ?? []).joined(separator: "\n")
+   Task {
+    do {
+     let reply = try await localModels.answer(prompt, context: context)
+     appendConversation("Jarvis · Skill " + skill.name + ": " + reply)
+     status = "Skill completed using local model."
+     voiceOutput.speak(reply)
+    } catch { status = "Skill failed: " + error.localizedDescription }
+   }
+  } else {
+   status = "Connect Gemini Live or start a local model to run skills."
+  }
+ }
  func disconnectGemini() { gemini.disconnect(); geminiConnected = false; isSpeaking = false; audioLevel = 0; status = "Gemini Live disconnected." }
  func stopAllActivity() {
   if pendingAction != nil { cancelPendingAction() }
@@ -373,6 +413,7 @@ import Foundation
   memoryStore?.appendChat(line)
  }
  func loadMemories() {
+  skills = skillLibrary.skills
   memories = memoryStore?.recent() ?? []
   conversation = memoryStore?.recentChat() ?? []
   if !startupBackupAttempted {
