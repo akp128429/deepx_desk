@@ -9,6 +9,7 @@ private struct Companion: Identifiable {
 }
 
 struct CompanionGallery: View {
+    @EnvironmentObject private var model: AssistantModel
     @State private var selected = "aura"
     private let companions = [
         Companion(id: "aura", title: "AURA"),
@@ -31,7 +32,8 @@ struct CompanionGallery: View {
                     ForEach(companions) { companion in
                         Button { selected = companion.id } label: {
                             VStack(spacing: 7) {
-                                AnimatedWebPView(resource: companion.id + "/" + companion.id + "_idle")
+                                let state = model.pendingAction != nil ? "think" : model.isSpeaking ? "wave" : model.geminiConnected ? "listen" : "idle"
+                                AnimatedWebPView(resource: companion.id + "/" + companion.id + "_" + state)
                                     .frame(width: 112, height: 112)
                                     .background(Color.black.opacity(0.18))
                                     .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -45,7 +47,7 @@ struct CompanionGallery: View {
                     }
                 }
             }
-            Text("Original idle loops from the Android release are bundled locally.").font(.caption2).foregroundColor(.secondary)
+            Text("Original animated states switch between idle, listening, thinking and speaking.").font(.caption2).foregroundColor(.secondary)
         }
     }
 }
