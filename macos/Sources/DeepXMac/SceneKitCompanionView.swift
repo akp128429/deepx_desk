@@ -54,6 +54,12 @@ struct SceneKitCompanionView: NSViewRepresentable {
             root.removeAction(forKey: "bodyMotion")
             leftBrow?.removeAllActions()
             rightBrow?.removeAllActions()
+            root.position = SCNVector3Zero
+            head?.eulerAngles = SCNVector3Zero
+            jaw?.eulerAngles = SCNVector3Zero
+            rightArm?.eulerAngles = SCNVector3(0, 0, -0.25)
+            leftBrow?.position.y = 0.36
+            rightBrow?.position.y = 0.36
 
             switch state {
             case "speaking":
