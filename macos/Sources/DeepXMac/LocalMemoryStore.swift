@@ -15,6 +15,7 @@ final class LocalMemoryStore {
         try execute("PRAGMA journal_mode=WAL;")
         try execute("PRAGMA busy_timeout=3000;")
         try execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, created_at REAL NOT NULL);")
+        try execute("CREATE TABLE IF NOT EXISTS chat_history (id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT NOT NULL, created_at REAL NOT NULL);")
     }
 
     deinit { sqlite3_close(db) }
@@ -47,6 +48,32 @@ final class LocalMemoryStore {
             if let value = sqlite3_column_text(statement, 0) { rows.append(String(cString: value)) }
         }
         return rows
+    }
+
+
+    func appendChat(_ line: String) {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.count <= 5000 else { return }
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "INSERT INTO chat_history(line, created_at) VALUES(?, ?)", -1, &statement, nil) == SQLITE_OK else { return }
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_text(statement, 1, text, -1, transient)
+        sqlite3_bind_double(statement, 2, Date().timeIntervalSince1970)
+        _ = sqlite3_step(statement)
+    }
+
+    func recentChat(limit: Int = 80) -> [String] {
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT line FROM chat_history ORDER BY id DESC LIMIT ?", -1, &statement, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_int(statement, 1, Int32(max(1, min(limit, 200))))
+        var rows: [String] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let value = sqlite3_column_text(statement, 0) { rows.append(String(cString: value)) }
+        }
+        return rows.reversed()
     }
 
     private func execute(_ sql: String) throws {
