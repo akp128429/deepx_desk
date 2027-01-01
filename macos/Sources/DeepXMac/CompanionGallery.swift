@@ -48,7 +48,7 @@ struct CompanionGallery: View {
             }
             let liveState = model.pendingAction != nil ? "thinking" : model.isSpeaking ? "speaking" : model.geminiConnected ? "listening" : "idle"
             HStack(spacing: 12) {
-                SceneKitCompanionView(companionID: selected, state: liveState)
+                SceneKitCompanionView(companionID: selected, state: liveState, audioLevel: model.audioLevel)
                     .frame(width: 190, height: 205)
                     .background(Color.black.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 18))
