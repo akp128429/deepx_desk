@@ -12,6 +12,11 @@ final class GeminiLiveSession: NSObject {
     private var outputFormat: AVAudioFormat?
     private var connected = false
     private var stopped = false
+    private var reconnectScheduled = false
+    private var reconnectAttempts = 0
+    private var savedAPIKey = ""
+    private var savedModel = ""
+    private var savedSystemPrompt = ""
     private var onText: (String) -> Void = { _ in }
     private var onStatus: (String) -> Void = { _ in }
     private var onAudioActivity: (Bool) -> Void = { _ in }
@@ -23,6 +28,9 @@ final class GeminiLiveSession: NSObject {
                  onAudioActivity: @escaping (Bool) -> Void = { _ in },
                  onToolCall: @escaping (String, [String: Any], String?) -> Void = { _, _, _ in }) {
         disconnect()
+        savedAPIKey = apiKey
+        savedModel = model
+        savedSystemPrompt = systemPrompt
         self.onText = onText
         self.onStatus = onStatus
         self.onAudioActivity = onAudioActivity
@@ -101,6 +109,7 @@ final class GeminiLiveSession: NSObject {
     func disconnect() {
         stopped = true
         connected = false
+        reconnectScheduled = false
         audioEngine?.stop()
         audioEngine?.inputNode.removeTap(onBus: 0)
         audioEngine = nil
@@ -122,6 +131,32 @@ final class GeminiLiveSession: NSObject {
         sendJSON(["toolResponse": ["functionResponses": [response]]])
     }
 
+    private func scheduleReconnect(reason: String) {
+        guard !stopped, !reconnectScheduled, !savedAPIKey.isEmpty, reconnectAttempts < 6 else {
+            if reconnectAttempts >= 6 && !stopped {
+                onStatus("Gemini reconnect limit reached. Reconnect manually.")
+            }
+            return
+        }
+        reconnectScheduled = true
+        reconnectAttempts += 1
+        let delay = min(pow(2.0, Double(reconnectAttempts - 1)), 30.0)
+        onStatus("\(reason) Reconnecting in \(Int(delay))s (attempt \(reconnectAttempts)/6)…")
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, !self.stopped, self.reconnectScheduled else { return }
+            self.reconnectScheduled = false
+            self.connect(
+                apiKey: self.savedAPIKey,
+                model: self.savedModel,
+                systemPrompt: self.savedSystemPrompt,
+                onText: self.onText,
+                onStatus: self.onStatus,
+                onAudioActivity: self.onAudioActivity,
+                onToolCall: self.onToolCall
+            )
+        }
+    }
+
     private func sendJSON(_ value: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: value),
               let text = String(data: data, encoding: .utf8) else { return }
@@ -137,7 +172,8 @@ final class GeminiLiveSession: NSObject {
             switch result {
             case .failure(let error):
                 self.connected = false
-                self.onStatus("Gemini Live disconnected: \(error.localizedDescription)")
+                self.onAudioActivity(false)
+                self.scheduleReconnect(reason: "Gemini Live disconnected: \(error.localizedDescription)")
             case .success(let message):
                 switch message {
                 case .string(let text): self.handleFrame(Data(text.utf8))
@@ -153,12 +189,19 @@ final class GeminiLiveSession: NSObject {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         if root["setupComplete"] != nil {
             connected = true
+            reconnectAttempts = 0
+            reconnectScheduled = false
             onStatus("Gemini Live connected. Speak naturally or send a message.")
             startMicrophone()
             return
         }
         if let error = root["error"] as? [String: Any] {
-            onStatus("Gemini Live error: \(error["message"] as? String ?? "Unknown API error")")
+            let message = error["message"] as? String ?? "Unknown API error"
+            onStatus("Gemini Live error: \(message)")
+            let lower = message.lowercased()
+            if lower.contains("unavailable") || lower.contains("timeout") || lower.contains("internal") || lower.contains("overloaded") {
+                scheduleReconnect(reason: "Temporary Gemini service error.")
+            }
             return
         }
         if let handle = (root["sessionResumptionUpdate"] as? [String: Any])?["newHandle"] as? String, !handle.isEmpty { KeychainStore.set(handle, for: "gemini.session.handle") }
@@ -289,7 +332,9 @@ extension GeminiLiveSession: URLSessionWebSocketDelegate {
     }
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
         connected = false
-        if !stopped { onStatus("Gemini Live socket closed (\(closeCode.rawValue)).") }
+        if !stopped {
+            scheduleReconnect(reason: "Gemini Live socket closed (\(closeCode.rawValue)).")
+        }
     }
 }
 
