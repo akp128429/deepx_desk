@@ -142,7 +142,7 @@ import Foundation
  func submitCommand() {
   let value = command.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !value.isEmpty else { return }
-  if geminiConnected && !value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("click ") && !value.lowercased().hasPrefix("type ") && value.lowercased() != "inspect focus" && value.lowercased() != "tree" && value.lowercased() != "inspect app" && !value.lowercased().hasPrefix("press ") && !value.lowercased().hasPrefix("set ") && !["screen", "read screen", "read my screen"].contains(value.lowercased()) { conversation.append("You: " + value); gemini.sendText(value); command = ""; return }
+  if geminiConnected && !value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("click ") && !value.lowercased().hasPrefix("type ") && value.lowercased() != "inspect focus" && value.lowercased() != "tree" && value.lowercased() != "inspect app" && !value.lowercased().hasPrefix("press ") && !value.lowercased().hasPrefix("set ") && !value.lowercased().hasPrefix("create folder ") && !value.lowercased().hasPrefix("copy ") && !value.lowercased().hasPrefix("move ") && !value.lowercased().hasPrefix("trash ") && !["screen", "read screen", "read my screen"].contains(value.lowercased()) { conversation.append("You: " + value); gemini.sendText(value); command = ""; return }
   if value.lowercased().hasPrefix("open ") {
    let name = String(value.dropFirst(5))
    pendingAction = PendingAction(detail: "Open \(name)", appName: name)
