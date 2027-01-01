@@ -145,18 +145,35 @@ final class LocalMCPServer {
         let id = request["id"] ?? NSNull()
         let params = request["params"] as? [String: Any] ?? [:]
         if method.hasPrefix("notifications/") {
-            respond(fd, status: 202, body: [:])
+            // JSON-RPC notifications have no id and MUST NOT receive a JSON-RPC
+            // response body. HTTP 202 with an empty body is the MCP transport ack.
+            respond(fd, status: 202, body: nil)
+            return
+        }
+        guard request["id"] != nil else {
+            respond(fd, status: 400, body: ["jsonrpc": "2.0", "id": NSNull(),
+                "error": ["code": -32600, "message": "A JSON-RPC request must include an id."]])
             return
         }
 
         var result: [String: Any]
         switch method {
         case "initialize":
-            let requested = params["protocolVersion"] as? String ?? "2025-06-18"
+            let supportedVersions: Set<String> = ["2025-06-18", "2025-03-26", "2024-11-05"]
+            guard let requested = params["protocolVersion"] as? String else {
+                respond(fd, status: 200, body: ["jsonrpc": "2.0", "id": id,
+                    "error": ["code": -32602, "message": "initialize requires protocolVersion."]])
+                return
+            }
+            guard supportedVersions.contains(requested) else {
+                respond(fd, status: 200, body: ["jsonrpc": "2.0", "id": id,
+                    "error": ["code": -32602, "message": "Unsupported MCP protocol version. Supported: 2025-06-18, 2025-03-26, 2024-11-05."]])
+                return
+            }
             result = [
                 "protocolVersion": requested,
                 "capabilities": ["tools": ["listChanged": false]],
-                "serverInfo": ["name": "deepx-jarvis-macos", "version": "0.3.0"]
+                "serverInfo": ["name": "deepx-jarvis-macos", "version": "0.4.0"]
             ]
         case "ping":
             result = [:]
@@ -201,10 +218,11 @@ final class LocalMCPServer {
         respond(fd, status: 200, body: ["jsonrpc":"2.0","id":id,"result":result])
     }
 
-    private func respond(_ fd: Int32, status: Int, body: [String: Any]) {
-        let payload = (try? JSONSerialization.data(withJSONObject: body, options: [.fragmentsAllowed])) ?? Data("{}".utf8)
+    private func respond(_ fd: Int32, status: Int, body: [String: Any]?) {
+        let payload = body.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.fragmentsAllowed]) } ?? Data()
         let label = status == 200 ? "OK" : status == 202 ? "Accepted" : status == 401 ? "Unauthorized" : status == 404 ? "Not Found" : status == 413 ? "Payload Too Large" : status == 415 ? "Unsupported Media Type" : "Bad Request"
-        let header = "HTTP/1.1 \(status) \(label)\r\nContent-Type: application/json\r\nContent-Length: \(payload.count)\r\nConnection: close\r\n\r\n"
+        let contentTypeHeader = body == nil ? "" : "Content-Type: application/json\r\n"
+        let header = "HTTP/1.1 \(status) \(label)\r\n\(contentTypeHeader)Content-Length: \(payload.count)\r\nConnection: close\r\n\r\n"
         var response = Data(header.utf8)
         response.append(payload)
         response.withUnsafeBytes { raw in
