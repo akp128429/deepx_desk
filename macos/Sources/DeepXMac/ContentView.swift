@@ -25,7 +25,7 @@ struct ContentView: View {
       }.frame(maxWidth: .infinity, alignment: .leading)
       VStack(alignment: .leading, spacing: 10) {
        Text("Command").font(.headline)
-       TextField("Ask Jarvis or: open Safari · click 500 300 · type hello", text: $model.command).textFieldStyle(.roundedBorder).onSubmit { model.sendToGemini() }
+       TextField("Ask Jarvis · open Safari · press Send · tree · open path ~/Downloads", text: $model.command).textFieldStyle(.roundedBorder).onSubmit { model.sendToGemini() }
        HStack {
         Button("Send") { model.sendToGemini() }.buttonStyle(.borderedProminent)
         Button(model.isListening ? "Listening…" : "Dictate") { model.startListening() }.disabled(model.isListening)
@@ -44,6 +44,7 @@ struct ContentView: View {
      VStack(alignment: .leading, spacing: 8) {
       HStack { Text("Gemini Live voice").font(.headline); Spacer(); Text(model.geminiConnected ? "CONNECTED" : "DISCONNECTED").font(.caption2).foregroundColor(model.geminiConnected ? .green : .secondary) }
       SecureField("Google Gemini API key (stored in macOS Keychain)", text: $model.geminiAPIKey)
+      TextField("Gemini Live model ID", text: $model.geminiModel).textFieldStyle(.roundedBorder)
       HStack {
        Button("Connect live voice") { model.connectGemini() }.buttonStyle(.borderedProminent)
        Button("Disconnect") { model.disconnectGemini() }.disabled(!model.geminiConnected)
