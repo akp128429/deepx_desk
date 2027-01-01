@@ -70,6 +70,8 @@ final class GeminiLiveSession: NSObject {
                 ],
                 "tools": [["functionDeclarations": [
                     ["name":"open_app","description":"Prepare opening a named installed Mac application. User approval is required.","parameters":["type":"OBJECT","properties":["app_name":["type":"STRING"]],"required":["app_name"]]],
+                    ["name":"open_url","description":"Prepare opening a validated http or https URL in the default browser. User approval is required.","parameters":["type":"OBJECT","properties":["url":["type":"STRING"]],"required":["url"]]],
+                    ["name":"inspect_browser_page","description":"Inspect the active Safari or Chrome tab title and URL. macOS Automation permission may be requested.","parameters":["type":"OBJECT","properties":[:]]],
                     ["name":"click_screen","description":"Prepare clicking a screen coordinate. User approval is required.","parameters":["type":"OBJECT","properties":["x":["type":"NUMBER"],"y":["type":"NUMBER"]],"required":["x","y"]]],
                     ["name":"right_click_screen","description":"Prepare a right click at a screen coordinate. User approval is required.","parameters":["type":"OBJECT","properties":["x":["type":"NUMBER"],"y":["type":"NUMBER"]],"required":["x","y"]]],
                     ["name":"double_click_screen","description":"Prepare a double click at a screen coordinate. User approval is required.","parameters":["type":"OBJECT","properties":["x":["type":"NUMBER"],"y":["type":"NUMBER"]],"required":["x","y"]]],
