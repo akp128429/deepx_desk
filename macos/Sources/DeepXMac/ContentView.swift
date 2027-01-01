@@ -8,6 +8,8 @@ struct ContentView: View {
  @State private var editingMemoryOld = ""
  @State private var editingMemoryNew = ""
  @State private var confirmUndo = false
+ @State private var memoryPendingDelete = ""
+ @State private var confirmDeleteOneMemory = false
  var body: some View {
   VStack(spacing: 0) {
    HStack(spacing: 12) {
@@ -92,6 +94,7 @@ struct ContentView: View {
         Text("• \(item)").font(.caption).foregroundColor(.secondary).lineLimit(2)
         Spacer()
         Button("Edit") { editingMemoryOld = item; editingMemoryNew = item }
+        Button("Delete", role: .destructive) { memoryPendingDelete = item; confirmDeleteOneMemory = true }
        }
       }
       if !editingMemoryOld.isEmpty {
@@ -106,10 +109,15 @@ struct ContentView: View {
       }
       HStack {
        Button("Export local data") { model.exportLocalData() }
+       Button("Check database") { model.checkMemoryIntegrity() }
        Button("Clear chat history", role: .destructive) { confirmClearChats = true }
        Button("Delete all memories", role: .destructive) { confirmDeleteMemories = true }
       }
      }
+     .confirmationDialog("Delete this saved memory?", isPresented: $confirmDeleteOneMemory, titleVisibility: .visible) {
+      Button("Delete memory", role: .destructive) { model.deleteMemory(memoryPendingDelete); memoryPendingDelete = "" }
+      Button("Cancel", role: .cancel) { memoryPendingDelete = "" }
+     } message: { Text("This deletes only the selected local memory from this Mac.") }
      .confirmationDialog("Delete every locally saved memory?", isPresented: $confirmDeleteMemories, titleVisibility: .visible) {
       Button("Delete all memories", role: .destructive) { model.deleteAllMemories() }
       Button("Cancel", role: .cancel) {}
