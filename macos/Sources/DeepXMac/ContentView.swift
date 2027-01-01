@@ -71,6 +71,27 @@ struct ContentView: View {
       }.frame(height: 110).background(Color.secondary.opacity(0.07)).clipShape(RoundedRectangle(cornerRadius: 8))
      }
      Divider()
+     VStack(alignment: .leading, spacing: 9) {
+      HStack { Text("On-device AI models").font(.headline); Spacer(); Text(model.localModels.isRunning ? "LOCAL · RUNNING" : "LOCAL · STOPPED").font(.caption2).foregroundColor(model.localModels.isRunning ? .green : .secondary) }
+      Text("Qwen, Meta Llama and Gemma run locally through the bundled Intel llama.cpp CPU runtime. Model weights are downloaded only when you choose them.")
+       .font(.caption).foregroundColor(.secondary)
+      Picker("Local model", selection: Binding(get: { model.localModels.selectedModelID }, set: { model.localModels.select($0) })) {
+       ForEach(LocalModelOption.catalog) { option in
+        Text("\(option.family) — \(option.title) (\(option.approximateGB))").tag(option.id)
+       }
+      }.frame(maxWidth: 560)
+      HStack {
+       Button("Download model") { model.localModels.downloadSelectedModel() }
+        .disabled(model.localModels.isDownloading || LocalModelOption.catalog.first(where: { $0.id == model.localModels.selectedModelID }).map { model.localModels.isDownloaded($0) } ?? true)
+       Button("Start local AI") { model.localModels.start() }
+        .disabled(model.localModels.isRunning || model.localModels.isDownloading)
+       Button("Stop local AI") { model.localModels.stop() }.disabled(!model.localModels.isRunning)
+      }
+      Text(model.localModels.status).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+      Text("When Gemini Live is disconnected, normal chat uses the running local model. Desktop-control commands still use the approval workflow. Local inference is CPU-only and may respond slowly on 8 GB Intel Macs.")
+       .font(.caption2).foregroundColor(.secondary)
+     }
+     Divider()
      VStack(alignment: .leading, spacing: 8) {
       HStack { Text("MCP bridge").font(.headline); Spacer(); Text(model.mcpRunning ? "RUNNING" : "STOPPED").font(.caption2).foregroundColor(model.mcpRunning ? .green : .secondary) }
       Text("Authenticated loopback endpoint: 127.0.0.1:8789/mcp").font(.caption).foregroundColor(.secondary)
