@@ -29,7 +29,7 @@ import SwiftUI
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: CompanionGallery().padding(12).background(.ultraThinMaterial).cornerRadius(18))
+        panel.contentView = NSHostingView(rootView: CompanionGallery().environmentObject(model).padding(12).background(.ultraThinMaterial).cornerRadius(18))
         if let screen = NSScreen.main {
             let visible = screen.visibleFrame
             panel.setFrameOrigin(NSPoint(x: visible.maxX - 520, y: visible.maxY - 220))
