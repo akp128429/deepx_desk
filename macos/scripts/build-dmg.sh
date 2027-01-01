@@ -17,9 +17,19 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d \( -name "*.bundle" -o -name "*.resources" \) -print -quit)"
 if [ -n "$RESOURCE_BUNDLE" ] && [ -d "$RESOURCE_BUNDLE" ]; then
   cp -R "$RESOURCE_BUNDLE" "$APP/Contents/Resources/"
+  COMPANION_DIR="$(find "$RESOURCE_BUNDLE" -type d -name Companions -print -quit)"
+  if [ -n "$COMPANION_DIR" ] && [ -d "$COMPANION_DIR" ]; then
+    rm -rf "$APP/Contents/Resources/Companions"
+    ditto "$COMPANION_DIR" "$APP/Contents/Resources/Companions"
+  fi
 else
   echo "SwiftPM resource bundle was not generated under .build/release." >&2
   find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d -print >&2
+  exit 1
+fi
+ASSET_COUNT="$(find "$APP/Contents/Resources" -type f -name '*.webp' | wc -l | tr -d ' ')"
+if [ "$ASSET_COUNT" -lt 60 ]; then
+  echo "Companion resources missing from app bundle: found $ASSET_COUNT WebP files" >&2
   exit 1
 fi
 ICONSET="$DIST/AppIcon.iconset"
