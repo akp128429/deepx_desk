@@ -39,7 +39,7 @@ final class ScreenUnderstanding {
                 }
 
                 guard !ids.isEmpty,
-                      let image = CGWindowListCreateImageFromArray(bounds, ids as CFArray, .bestResolution) else {
+                      let image = CGImage(windowListFromArrayScreenBounds: bounds, windowArray: ids as CFArray, imageOption: .bestResolution) else {
                     reports.append("Display \(index + 1): no capturable app windows (or Screen Recording permission is missing).")
                     continue
                 }
