@@ -14,7 +14,7 @@ struct LocalModelOption: Identifiable, Hashable {
     }
 
     static let catalog: [LocalModelOption] = [
-        .init(id: "qwen3-0.6b", title: "Qwen 3 · 0.6B Instruct", family: "Qwen", repository: "Qwen/Qwen3-0.6B-GGUF", fileName: "qwen3-0.6b-q4_k_m.gguf", approximateGB: "0.5 GB"),
+        .init(id: "qwen3-0.6b", title: "Qwen 3 · 0.6B Instruct", family: "Qwen", repository: "Qwen/Qwen3-0.6B-GGUF", fileName: "Qwen3-0.6B-Q4_K_M.gguf", approximateGB: "0.4 GB"),
         .init(id: "llama-3.2-1b", title: "Llama 3.2 · 1B Instruct", family: "Meta", repository: "bartowski/Llama-3.2-1B-Instruct-GGUF", fileName: "Llama-3.2-1B-Instruct-Q4_K_M.gguf", approximateGB: "0.8 GB"),
         .init(id: "gemma-3-1b", title: "Gemma 3 · 1B IT", family: "Gemma", repository: "ggml-org/gemma-3-1b-it-GGUF", fileName: "gemma-3-1b-it-Q4_K_M.gguf", approximateGB: "0.8 GB")
     ]
@@ -165,8 +165,8 @@ final class LocalModelController: ObservableObject {
         guard let url = URL(string: "http://127.0.0.1:\(port)/health") else { return false }
         var request = URLRequest(url: url)
         request.timeoutInterval = 2
-        let (_, response) = try? await URLSession.shared.data(for: request)
-        return (response as? HTTPURLResponse)?.statusCode == 200
+        guard let result = try? await URLSession.shared.data(for: request) else { return false }
+        return (result.1 as? HTTPURLResponse)?.statusCode == 200
     }
 
     private func llamaServerURL() -> URL? {
