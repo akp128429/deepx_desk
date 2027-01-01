@@ -58,11 +58,30 @@ final class MacFileController {
         try FileManager.default.moveItem(at: source, to: destination)
     }
 
-    func moveToTrash(_ rawPath: String) throws {
+    func moveToTrash(_ rawPath: String) throws -> String {
         let source = try validatedURL(rawPath)
         guard FileManager.default.fileExists(atPath: source.path) else { throw failure("Path does not exist.") }
         var resultingURL: NSURL?
         try FileManager.default.trashItem(at: source, resultingItemURL: &resultingURL)
+        guard let trashedURL = resultingURL as URL? else { throw failure("Item was moved to Trash, but macOS did not return its restore location.") }
+        return trashedURL.path
+    }
+
+    func restoreFromTrash(_ trashedPath: String, to originalPath: String) throws {
+        let trashed = try validatedURL(trashedPath)
+        let original = try validatedURL(originalPath)
+        guard FileManager.default.fileExists(atPath: trashed.path) else { throw failure("The trashed item is no longer available for undo.") }
+        guard !FileManager.default.fileExists(atPath: original.path) else { throw failure("Original path is occupied; undo will not overwrite it.") }
+        try FileManager.default.moveItem(at: trashed, to: original)
+    }
+
+    func removeEmptyFolder(_ rawPath: String) throws {
+        let folder = try validatedURL(rawPath)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue else { throw failure("Undo target is not a folder.") }
+        let contents = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        guard contents.isEmpty else { throw failure("Folder is no longer empty; undo refused to delete its contents.") }
+        try FileManager.default.removeItem(at: folder)
     }
 
     private func validatedURL(_ raw: String) throws -> URL {
