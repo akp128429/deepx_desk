@@ -154,6 +154,8 @@ final class LocalMCPServer {
         case "tools/list":
             let tools: [[String: Any]] = [
                 ["name":"get_status","description":"Read assistant status.","inputSchema":["type":"object","properties":[:]]],
+                ["name":"inspect_browser_page","description":"Inspect the active Safari or Chrome tab title and URL; macOS may request Automation permission.","inputSchema":["type":"object","properties":[:]]],
+                ["name":"prepare_open_url","description":"Prepare opening a validated http/https URL in the default browser. Requires user approval.","inputSchema":["type":"object","properties":["url":["type":"string"]],"required":["url"]]],
                 ["name":"cancel_pending_action","description":"Cancel the currently pending approval. No desktop action will execute.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"read_screen","description":"Capture and OCR the visible Mac screen on request.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"list_directory","description":"List a local directory, skipping hidden files.","inputSchema":["type":"object","properties":["path":["type":"string"]],"required":["path"]]],
