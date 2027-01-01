@@ -7,6 +7,7 @@ import SwiftUI
 struct SceneKitCompanionView: NSViewRepresentable {
     let companionID: String
     let state: String
+    let audioLevel: Float
 
     func makeNSView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
@@ -18,6 +19,7 @@ struct SceneKitCompanionView: NSViewRepresentable {
         view.allowsCameraControl = false
         context.coordinator.view = view
         context.coordinator.apply(state: state)
+        context.coordinator.updateAudioLevel(audioLevel)
         return view
     }
 
@@ -29,6 +31,7 @@ struct SceneKitCompanionView: NSViewRepresentable {
         }
         context.coordinator.view = view
         context.coordinator.apply(state: state)
+        context.coordinator.updateAudioLevel(audioLevel)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(companionID: companionID) }
@@ -37,12 +40,20 @@ struct SceneKitCompanionView: NSViewRepresentable {
         weak var view: SCNView?
         var companionID: String
         var lastState = ""
+        var currentState = "idle"
         init(companionID: String) { self.companionID = companionID }
+
+        func updateAudioLevel(_ level: Float) {
+            guard currentState == "speaking",
+                  let jaw = view?.scene?.rootNode.childNode(withName: "jaw", recursively: true) else { return }
+            jaw.eulerAngles.x = -0.035 - CGFloat(max(0, min(1, level))) * 0.62
+        }
 
         func apply(state: String) {
             guard state != lastState,
                   let root = view?.scene?.rootNode.childNode(withName: "characterRoot", recursively: false) else { return }
             lastState = state
+            currentState = state
             let head = root.childNode(withName: "headPivot", recursively: true)
             let jaw = root.childNode(withName: "jaw", recursively: true)
             let rightArm = root.childNode(withName: "rightShoulder", recursively: true)
@@ -63,10 +74,7 @@ struct SceneKitCompanionView: NSViewRepresentable {
 
             switch state {
             case "speaking":
-                jaw?.runAction(.repeatForever(.sequence([
-                    .customAction(duration: 0.10) { node, _ in node.eulerAngles.x = -0.24 },
-                    .customAction(duration: 0.11) { node, _ in node.eulerAngles.x = 0.015 }
-                ])))
+                jaw?.eulerAngles.x = -0.035
                 head?.runAction(.repeatForever(.sequence([
                     .rotateTo(x: 0.015, y: 0.055, z: 0, duration: 0.35),
                     .rotateTo(x: -0.015, y: -0.055, z: 0, duration: 0.70),
