@@ -351,7 +351,8 @@ import Foundation
   status = "Thinking locally on this Mac…"
   Task {
    do {
-    let reply = try await localModels.answer(prompt)
+    let localContext = (memoryStore?.recent(limit: 10) ?? []).joined(separator: "\\n") + "\\n" + (memoryStore?.recentChat(limit: 8) ?? []).joined(separator: "\\n")
+    let reply = try await localModels.answer(prompt, context: localContext)
     appendConversation("Jarvis (local): " + reply)
     status = "Local model replied. Your prompt and response stayed on this Mac."
     voiceOutput.speak(reply)
