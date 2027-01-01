@@ -48,6 +48,7 @@ import Foundation
  @Published var geminiModel = KeychainStore.get("gemini.model") ?? "gemini-2.5-flash-native-audio-preview-12-2025"
  @Published var geminiConnected = false
  @Published var isSpeaking = false
+ @Published var audioLevel: Float = 0
  @Published var conversation: [String] = []
  private let gemini = GeminiLiveSession()
  private var mcpServer: LocalMCPServer?
@@ -114,8 +115,8 @@ import Foundation
   gemini.connect(apiKey: key, model: model, systemPrompt: prompt, onText: { [weak self] line in Task { @MainActor in self?.appendConversation(line) } }, onStatus: { [weak self] message in Task { @MainActor in
    self?.status = message
    if message.contains("Gemini Live connected") || message.contains("Microphone streaming") { self?.geminiConnected = true }
-   else if message.contains("connection lost") || message.contains("disconnected") || message.contains("socket closed") || message.contains("reconnect limit") || message.contains("Gemini Live error") { self?.geminiConnected = false; self?.isSpeaking = false }
-  } }, onAudioActivity: { [weak self] speaking in Task { @MainActor in self?.isSpeaking = speaking } }, onToolCall: { [weak self] name, args, id in Task { @MainActor in self?.handleGeminiTool(name, args, id) } })
+   else if message.contains("connection lost") || message.contains("disconnected") || message.contains("socket closed") || message.contains("reconnect limit") || message.contains("Gemini Live error") { self?.geminiConnected = false; self?.isSpeaking = false; self?.audioLevel = 0 }
+  } }, onAudioActivity: { [weak self] speaking in Task { @MainActor in self?.isSpeaking = speaking } }, onAudioLevel: { [weak self] level in Task { @MainActor in self?.audioLevel = level } }, onToolCall: { [weak self] name, args, id in Task { @MainActor in self?.handleGeminiTool(name, args, id) } })
  }
 
  func handleGeminiTool(_ name: String, _ args: [String: Any], _ callID: String?) {
@@ -219,7 +220,7 @@ import Foundation
   status = "Gemini proposed a desktop action. Review the exact details and approve or reject it."
  }
 
- func disconnectGemini() { gemini.disconnect(); geminiConnected = false; status = "Gemini Live disconnected." }
+ func disconnectGemini() { gemini.disconnect(); geminiConnected = false; isSpeaking = false; audioLevel = 0; status = "Gemini Live disconnected." }
  func startMCP() {
   let server = LocalMCPServer { [weak self] name, args in
    return DispatchQueue.main.sync { self?.handleMCP(name, args) ?? "ERROR: Assistant unavailable." }
