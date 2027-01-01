@@ -12,6 +12,27 @@ swift build -c release --arch x86_64
 BIN="$ROOT/.build/x86_64-apple-macosx/release/DeepXMac"
 test -x "$BIN"
 cp "$BIN" "$APP/Contents/MacOS/DeepXMac"
+# Build the CPU-only x86_64 llama.cpp server once in CI and bundle it with the app.
+# The user downloads only the selected GGUF weights from inside DeepX Jarvis.
+command -v cmake >/dev/null || { echo "CMake is required to build the bundled local inference runtime." >&2; exit 1; }
+LLAMA_SRC="$DIST/llama.cpp"
+LLAMA_BUILD="$DIST/llama-build"
+rm -rf "$LLAMA_SRC" "$LLAMA_BUILD"
+git clone --depth 1 https://github.com/ggml-org/llama.cpp.git "$LLAMA_SRC"
+cmake -S "$LLAMA_SRC" -B "$LLAMA_BUILD" \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=OFF \
+  -DLLAMA_BUILD_SERVER=ON \
+  -DLLAMA_BUILD_TESTS=OFF \
+  -DLLAMA_BUILD_EXAMPLES=OFF \
+  -DGGML_METAL=OFF
+cmake --build "$LLAMA_BUILD" --config Release --target llama-server -j 2
+LLAMA_SERVER="$(find "$LLAMA_BUILD" -type f -name llama-server -perm -111 -print -quit)"
+test -n "$LLAMA_SERVER"
+cp "$LLAMA_SERVER" "$APP/Contents/Resources/llama-server"
+chmod 755 "$APP/Contents/Resources/llama-server"
+file "$APP/Contents/Resources/llama-server"
+lipo -verify_arch x86_64 "$APP/Contents/Resources/llama-server"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d \( -name "*.bundle" -o -name "*.resources" \) -print -quit)"
