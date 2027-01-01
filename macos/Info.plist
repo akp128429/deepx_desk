@@ -10,6 +10,7 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>LSMinimumSystemVersion</key><string>12.3</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSScreenCaptureUsageDescription</key><string>DeepX reads your screen only when you request it.</string>
 <key>NSMicrophoneUsageDescription</key><string>DeepX uses the microphone for voice commands when enabled.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>DeepX uses speech recognition to understand commands when enabled.</string>
