@@ -6,8 +6,7 @@ import Foundation
 final class MacDesktopController {
     func click(x: Double, y: Double) throws {
         guard AXIsProcessTrusted() else { throw permissionError() }
-        let height = Double(CGDisplayPixelsHigh(CGMainDisplayID()))
-        let point = CGPoint(x: x, y: height - y)
+        let point = CGPoint(x: x, y: y)
         guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
               let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else {
             throw NSError(domain: "DeepXDesktop", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not create mouse events."])
