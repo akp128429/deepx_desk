@@ -62,22 +62,31 @@ import Foundation
   } else if value.lowercased().hasPrefix("click ") {
    let parts = value.split(separator: " ")
    if parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]), x >= 0, y >= 0, x < 20000, y < 20000 {
-    pendingAction = PendingAction(detail: "Click screen position (\\(Int(x)), \\(Int(y)))", clickPoint: CGPoint(x: x, y: y))
+    pendingAction = PendingAction(detail: "Click screen position (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y))
    } else { status = "Use: click X Y (screen coordinates from the top-left)." }
   } else if value.lowercased().hasPrefix("type ") {
    let text = String(value.dropFirst(5))
-   if !text.isEmpty { pendingAction = PendingAction(detail: "Type: \\(text.prefix(120))", textToType: text) }
+   if !text.isEmpty { pendingAction = PendingAction(detail: "Type: \(text.prefix(120))", textToType: text) }
   } else if value.lowercased() == "inspect focus" {
    status = desktop.focusedElementSummary()
   } else if ["screen", "read screen", "read my screen"].contains(value.lowercased()) { readScreen() }
-  else { status = "This build currently supports voice transcription, spoken status, screen OCR and approval-gated app launching."; history.insert(value, at: 0) }
+  else { status = "Supported now: voice transcription, screen OCR, inspect focus, open app, click X Y, and type text. Desktop actions wait for approval."; history.insert(value, at: 0) }
   command = ""
  }
  func approvePendingAction() {
   guard let action = pendingAction else { return }
   pendingAction = nil
-  do { try apps.open(action.appName); status = "Approved and executed: \(action.detail)"; history.insert("APPROVED · \(action.detail)", at: 0) }
-  catch { status = "Action failed: \(error.localizedDescription)"; history.insert("FAILED · \(action.detail)", at: 0) }
+  do {
+   if let appName = action.appName { try apps.open(appName) }
+   else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
+   else if let text = action.textToType { try desktop.typeText(text) }
+   else { throw NSError(domain: "DeepXAction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown action."]) }
+   status = "Approved and executed: \(action.detail)"
+   history.insert("APPROVED · \(action.detail)", at: 0)
+  } catch {
+   status = "Action failed: \(error.localizedDescription)"
+   history.insert("FAILED · \(action.detail)", at: 0)
+  }
  }
  func rejectPendingAction() {
   guard let action = pendingAction else { return }
@@ -86,4 +95,10 @@ import Foundation
   status = "Rejected. Nothing was executed."
  }
 }
-struct PendingAction: Identifiable { let id = UUID(); let detail: String; var appName: String? = nil; var clickPoint: CGPoint? = nil; var textToType: String? = nil }
+struct PendingAction: Identifiable {
+ let id = UUID()
+ let detail: String
+ var appName: String? = nil
+ var clickPoint: CGPoint? = nil
+ var textToType: String? = nil
+}
