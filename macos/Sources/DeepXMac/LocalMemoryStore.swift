@@ -182,6 +182,16 @@ final class LocalMemoryStore {
         ], options: [.prettyPrinted, .sortedKeys])
     }
 
+    func integrityCheck() -> String {
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "PRAGMA quick_check;", -1, &statement, nil) == SQLITE_OK else { return "SQLite integrity check could not start." }
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_step(statement) == SQLITE_ROW, let value = sqlite3_column_text(statement, 0) else { return "SQLite integrity check returned no result." }
+        let result = String(cString: value)
+        return result == "ok" ? "SQLite database integrity: OK." : "SQLite database integrity warning: " + result
+    }
+
     private func execute(_ sql: String) throws {
         var error: UnsafeMutablePointer<Int8>?
         guard sqlite3_exec(db, sql, nil, nil, &error) == SQLITE_OK else {
