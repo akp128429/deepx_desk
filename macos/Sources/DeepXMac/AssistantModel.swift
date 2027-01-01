@@ -325,6 +325,14 @@ import Foundation
   memoryStore?.appendChat(line)
  }
  func loadMemories() { memories = memoryStore?.recent() ?? []; conversation = memoryStore?.recentChat() ?? [] }
+ func deleteMemory(_ exact: String) {
+  do {
+   guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 9, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
+   try memoryStore.deleteExactMemory(exact)
+   loadMemories()
+   status = "Selected local memory deleted."
+  } catch { status = "Could not delete memory: " + error.localizedDescription }
+ }
  func editMemory(old: String, new: String) {
   do {
    guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 8, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
@@ -343,6 +351,9 @@ import Foundation
   } catch { status = error.localizedDescription }
  }
 
+ func checkMemoryIntegrity() {
+  status = memoryStore?.integrityCheck() ?? "Local memory database is unavailable."
+ }
  func exportLocalData() {
   do {
    guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 5, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
