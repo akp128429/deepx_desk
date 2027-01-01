@@ -25,6 +25,7 @@ import Foundation
  private let apps = MacAppController()
  private let desktop = MacDesktopController()
  private let accessibility = MacAccessibilityController()
+ private let files = MacFileController()
  private let voiceInput = VoiceInputController()
  private let voiceOutput = VoiceOutputController()
 
@@ -80,6 +81,19 @@ import Foundation
   case "prepare_press_element":
    guard let target = args["target"] as? String, !target.isEmpty else { return "ERROR: target is required." }
    pendingAction = PendingAction(detail: "MCP request: press accessibility element “" + target + "”", axTarget: target, axAction: "press"); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+  case "prepare_open_path":
+   guard let path = args["path"] as? String, !path.isEmpty else { return "ERROR: path is required." }
+   pendingAction = PendingAction(detail: "MCP request: open path " + path, fileOperation: "open", path1: path); return "Prepared. Approve this exact action in DeepX Jarvis."
+  case "prepare_create_folder":
+   guard let path = args["path"] as? String, !path.isEmpty else { return "ERROR: path is required." }
+   pendingAction = PendingAction(detail: "MCP request: create folder " + path, fileOperation: "mkdir", path1: path); return "Prepared. Approve this exact action in DeepX Jarvis."
+  case "prepare_copy_item", "prepare_move_item":
+   guard let source = args["source"] as? String, let destination = args["destination"] as? String, !source.isEmpty, !destination.isEmpty else { return "ERROR: source and destination are required." }
+   let operation = name == "prepare_copy_item" ? "copy" : "move"
+   pendingAction = PendingAction(detail: "MCP request: " + operation + " " + source + " → " + destination, fileOperation: operation, path1: source, path2: destination); return "Prepared. Approve this exact action in DeepX Jarvis."
+  case "prepare_trash_item":
+   guard let path = args["path"] as? String, !path.isEmpty else { return "ERROR: path is required." }
+   pendingAction = PendingAction(detail: "MCP request: move to Trash " + path, fileOperation: "trash", path1: path); return "Prepared. Approve this exact action in DeepX Jarvis."
   case "prepare_set_value":
    guard let target = args["target"] as? String, let value = args["value"] as? String, !target.isEmpty, value.count <= 2000 else { return "ERROR: target and value (max 2,000 characters) are required." }
    pendingAction = PendingAction(detail: "MCP request: set “" + target + "” to “" + value.prefix(100) + "”", textToType: value, axTarget: target, axAction: "set"); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
@@ -137,6 +151,23 @@ import Foundation
    if parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]), x >= 0, y >= 0, x < 20000, y < 20000 {
     pendingAction = PendingAction(detail: "Click screen position (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y))
    } else { status = "Use: click X Y (screen coordinates from the top-left)." }
+  } else if value.lowercased().hasPrefix("open path ") {
+   let path = String(value.dropFirst(10)).trimmingCharacters(in: .whitespaces)
+   pendingAction = PendingAction(detail: "Open file or folder: " + path, fileOperation: "open", path1: path)
+  } else if value.lowercased().hasPrefix("create folder ") {
+   let path = String(value.dropFirst(14)).trimmingCharacters(in: .whitespaces)
+   pendingAction = PendingAction(detail: "Create folder: " + path, fileOperation: "mkdir", path1: path)
+  } else if value.lowercased().hasPrefix("trash ") {
+   let path = String(value.dropFirst(6)).trimmingCharacters(in: .whitespaces)
+   pendingAction = PendingAction(detail: "Move to Trash: " + path, fileOperation: "trash", path1: path)
+  } else if value.lowercased().hasPrefix("copy ") || value.lowercased().hasPrefix("move ") {
+   let operation = value.lowercased().hasPrefix("copy ") ? "copy" : "move"
+   let raw = String(value.dropFirst(5))
+   if let split = raw.range(of: " -> ") {
+    let source = String(raw[..<split.lowerBound]).trimmingCharacters(in: .whitespaces)
+    let destination = String(raw[split.upperBound...]).trimmingCharacters(in: .whitespaces)
+    if !source.isEmpty && !destination.isEmpty { pendingAction = PendingAction(detail: operation.capitalized + " “" + source + "” → “" + destination + "”", fileOperation: operation, path1: source, path2: destination) }
+   } else { status = "Use: copy source -> destination or move source -> destination" }
   } else if value.lowercased().hasPrefix("type ") {
    let text = String(value.dropFirst(5))
    if !text.isEmpty { pendingAction = PendingAction(detail: "Type: \(text.prefix(120))", textToType: text) }
@@ -169,6 +200,16 @@ import Foundation
   do {
    if let appName = action.appName { try apps.open(appName) }
    else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
+   else if let op = action.fileOperation, let path = action.path1 {
+    switch op {
+    case "open": try files.openPath(path)
+    case "mkdir": try files.createFolder(path)
+    case "trash": try files.moveToTrash(path)
+    case "copy": if let destination = action.path2 { try files.copyItem(from: path, to: destination) } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
+    case "move": if let destination = action.path2 { try files.moveItem(from: path, to: destination) } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
+    default: throw NSError(domain: "DeepXFiles", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unknown file operation."])
+    }
+   }
    else if let target = action.axTarget, action.axAction == "press" { try accessibility.press(target) }
    else if let target = action.axTarget, action.axAction == "set", let value = action.textToType { try accessibility.setValue(target: target, value: value) }
    else if let text = action.textToType { try desktop.typeText(text) }
@@ -196,4 +237,7 @@ struct PendingAction: Identifiable {
  var textToType: String? = nil
  var axTarget: String? = nil
  var axAction: String? = nil
+ var fileOperation: String? = nil
+ var path1: String? = nil
+ var path2: String? = nil
 }
