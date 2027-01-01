@@ -46,6 +46,25 @@ struct CompanionGallery: View {
                     }
                 }
             }
+            let liveState = model.pendingAction != nil ? "thinking" : model.isSpeaking ? "speaking" : model.geminiConnected ? "listening" : "idle"
+            HStack(spacing: 12) {
+                SceneKitCompanionView(companionID: selected, state: liveState)
+                    .frame(width: 190, height: 205)
+                    .background(Color.black.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(companions.first(where: { $0.id == selected })?.title ?? "AURA")
+                        .font(.title3.bold())
+                    Text("LIVE 3D COMPANION").font(.caption2).foregroundColor(.cyan)
+                    Text("Procedural 3D character · animated face · speaking mouth · idle and attention poses")
+                        .font(.caption).foregroundColor(.secondary)
+                    Text("State: " + liveState.capitalized).font(.caption2).foregroundColor(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Color.secondary.opacity(0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 18))
             Text("Original animated states switch between idle, listening, thinking and speaking.")
                 .font(.caption2).foregroundColor(.secondary)
         }
