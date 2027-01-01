@@ -8,7 +8,7 @@ import Foundation
 
 @MainActor final class AssistantModel: ObservableObject {
  @Published var command = ""
- @Published var trustRoutineActions = UserDefaults.standard.bool(forKey: "deepx.trustRoutineActions") { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
+ @Published var trustRoutineActions = (UserDefaults.standard.object(forKey: "deepx.trustRoutineActions") as? Bool ?? true) { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
  @Published private(set) var rememberedActionCategories = Set(UserDefaults.standard.stringArray(forKey: "deepx.rememberedActionCategories") ?? [])
  let skillLibrary = SkillLibrary()
  @Published private(set) var skills: [JarvisSkill] = []
