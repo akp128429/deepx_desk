@@ -65,6 +65,7 @@ final class GeminiLiveSession: NSObject {
                     ["name":"set_element_value","description":"Prepare setting an accessibility text field. User approval is required.","parameters":["type":"OBJECT","properties":["target":["type":"STRING"],"value":["type":"STRING"]],"required":["target","value"]]],
                     ["name":"read_screen","description":"Capture and OCR the visible screen after the user requests screen understanding.","parameters":["type":"OBJECT","properties":[:]]],
                     ["name":"inspect_accessibility_tree","description":"Read bounded accessibility controls from the frontmost app.","parameters":["type":"OBJECT","properties":[:]]],
+                    ["name":"inspect_focus","description":"Read the currently focused accessibility element.","parameters":["type":"OBJECT","properties":[:]]],
                     ["name":"open_path","description":"Prepare opening a local file or folder. User approval is required.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]],
                     ["name":"create_folder","description":"Prepare creating a local folder. User approval is required.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]],
                     ["name":"copy_item","description":"Prepare copying a local item without overwriting. User approval is required.","parameters":["type":"OBJECT","properties":["source":["type":"STRING"],"destination":["type":"STRING"]],"required":["source","destination"]]],
