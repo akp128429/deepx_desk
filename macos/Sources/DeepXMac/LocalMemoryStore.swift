@@ -182,6 +182,47 @@ final class LocalMemoryStore {
         ], options: [.prettyPrinted, .sortedKeys])
     }
 
+    func createRotatingBackup(keep newestCount: Int = 5) throws -> URL {
+        lock.lock()
+        defer { lock.unlock() }
+        let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("DeepXJarvis", isDirectory: true)
+        let backupDirectory = root.appendingPathComponent("Backups", isDirectory: true)
+        try FileManager.default.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: backupDirectory.path)
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let destination = backupDirectory.appendingPathComponent("memory-\(stamp).sqlite")
+        var backupDB: OpaquePointer?
+        guard sqlite3_open(destination.path, &backupDB) == SQLITE_OK, let backupDB else {
+            if let backupDB { sqlite3_close(backupDB) }
+            throw failure("Could not create a SQLite backup database.")
+        }
+        let backup = sqlite3_backup_init(backupDB, "main", db, "main")
+        guard let backup else {
+            sqlite3_close(backupDB)
+            try? FileManager.default.removeItem(at: destination)
+            throw failure("Could not initialise SQLite backup.")
+        }
+        let stepResult = sqlite3_backup_step(backup, -1)
+        let finishResult = sqlite3_backup_finish(backup)
+        let closeResult = sqlite3_close(backupDB)
+        guard (stepResult == SQLITE_DONE || stepResult == SQLITE_OK), finishResult == SQLITE_OK, closeResult == SQLITE_OK else {
+            try? FileManager.default.removeItem(at: destination)
+            throw failure("SQLite backup did not finish cleanly.")
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+        let backups = (try? FileManager.default.contentsOfDirectory(at: backupDirectory, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles])) ?? []
+        let ordered = backups.filter { $0.pathExtension == "sqlite" }.sorted {
+            let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return a > b
+        }
+        for obsolete in ordered.dropFirst(max(1, min(newestCount, 20))) {
+            try? FileManager.default.removeItem(at: obsolete)
+        }
+        return destination
+    }
+
     func integrityCheck() -> String {
         lock.lock(); defer { lock.unlock() }
         var statement: OpaquePointer?
