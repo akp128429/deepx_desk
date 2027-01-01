@@ -50,7 +50,7 @@ struct SceneKitCompanionView: NSViewRepresentable {
             switch state {
             case "speaking":
                 mouth?.runAction(.repeatForever(.sequence([
-                    .scale(to: 1.0, duration: 0.10), .scale(to: 0.30, duration: 0.11)
+                    .scaleY(to: 0.95, duration: 0.10), .scaleY(to: 0.15, duration: 0.11)
                 ])))
                 root.runAction(.repeatForever(.sequence([
                     .rotateBy(x: 0, y: 0.045, z: 0, duration: 0.35),
@@ -133,6 +133,13 @@ private enum CompanionSceneFactory {
             let eye = orb("eye", radius: 0.075, color: .black, scale: SCNVector3(1, 1.2, 0.5))
             eye.position = SCNVector3(x, 0.78, 0.49)
             root.addChildNode(eye)
+            let blink = SCNAction.sequence([
+                .wait(duration: x < 0 ? 2.8 : 3.35),
+                .scaleY(to: 0.12, duration: 0.075),
+                .scaleY(to: 1.2, duration: 0.10),
+                .wait(duration: 0.12)
+            ])
+            eye.runAction(.repeatForever(blink))
             let glint = orb("eyeGlint", radius: 0.022, color: .white)
             glint.position = SCNVector3(x - 0.018, 0.805, 0.535)
             root.addChildNode(glint)
