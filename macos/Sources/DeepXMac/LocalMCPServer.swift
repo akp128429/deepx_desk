@@ -8,6 +8,7 @@ final class LocalMCPServer {
     private var listener: Int32 = -1
     private var running = false
     private var token = ""
+    private let tokenLock = NSLock()
     private let handler: (String, [String: Any]) -> String
     private let maxHeaderBytes = 16 * 1024
     private let maxBodyBytes = 256 * 1024
@@ -43,6 +44,13 @@ final class LocalMCPServer {
         running = true
         queue.async { [weak self] in self?.acceptLoop() }
         return token
+    }
+
+    func rotateToken() -> String {
+        let fresh = UUID().uuidString.replacingOccurrences(of: "-", with: "") + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        tokenLock.lock(); token = fresh; tokenLock.unlock()
+        KeychainStore.set(fresh, for: "mcp.bearer.token")
+        return fresh
     }
 
     func stop() {
