@@ -95,7 +95,8 @@ final class MacDesktopController {
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let element = focused else { return "No focused accessibility element was found." }
-        guard let ax = element as? AXUIElement else { return "Focused accessibility element has an unsupported type." }
+        guard CFGetTypeID(element) == AXUIElementGetTypeID() else { return "Focused accessibility element has an unsupported type." }
+        let ax = unsafeBitCast(element, to: AXUIElement.self)
         let role = attribute(kAXRoleAttribute, from: ax) ?? "Unknown control"
         let title = attribute(kAXTitleAttribute, from: ax) ?? ""
         let value = attribute(kAXValueAttribute, from: ax) ?? ""
