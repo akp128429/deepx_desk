@@ -357,6 +357,13 @@ import Foundation
   } catch { status = error.localizedDescription }
  }
 
+ func backupLocalDatabase() {
+  do {
+   guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 10, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
+   let backup = try memoryStore.createRotatingBackup(keep: 5)
+   status = "Encrypted? No — local SQLite backup created with macOS file permissions: " + backup.lastPathComponent
+  } catch { status = "Database backup failed: " + error.localizedDescription }
+ }
  func checkMemoryIntegrity() {
   status = memoryStore?.integrityCheck() ?? "Local memory database is unavailable."
  }
