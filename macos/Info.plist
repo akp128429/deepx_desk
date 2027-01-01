@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>DeepX Jarvis</string><key>CFBundleIdentifier</key><string>ai.skydive.deepx.mac</string><key>CFBundleExecutable</key><string>DeepXMac</string><key>CFBundlePackageType</key><string>APPL</string><key>LSMinimumSystemVersion</key><string>12.3</string><key>NSHighResolutionCapable</key><true/><key>NSScreenCaptureUsageDescription</key><string>DeepX reads your screen only when you request it.</string><key>NSMicrophoneUsageDescription</key><string>DeepX uses the microphone for voice commands when enabled.</string><key>NSSpeechRecognitionUsageDescription</key><string>DeepX uses speech recognition to understand commands when enabled.</string>
+</dict></plist>
