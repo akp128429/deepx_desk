@@ -258,6 +258,43 @@ import Foundation
    status = "Saved to this Mac’s local SQLite memory."
   } catch { status = error.localizedDescription }
  }
+
+ func exportLocalData() {
+  do {
+   guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 5, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
+   let data = try memoryStore.exportJSON()
+   let panel = NSSavePanel()
+   panel.title = "Export DeepX Jarvis local data"
+   panel.nameFieldStringValue = "DeepX-Jarvis-Local-Data.json"
+   panel.allowedFileTypes = ["json"]
+   panel.canCreateDirectories = true
+   guard panel.runModal() == .OK, let url = panel.url else {
+    status = "Local data export cancelled."
+    return
+   }
+   try data.write(to: url, options: .atomic)
+   status = "Local memories and chat history exported to " + url.lastPathComponent
+  } catch {
+   status = "Export failed: " + error.localizedDescription
+  }
+ }
+ func deleteAllMemories() {
+  do {
+   guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 6, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
+   try memoryStore.deleteAllMemories()
+   memories = []
+   status = "All local memories deleted from this Mac."
+  } catch { status = "Could not delete local memories: " + error.localizedDescription }
+ }
+ func clearConversationHistory() {
+  do {
+   guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 7, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
+   try memoryStore.deleteAllChatHistory()
+   conversation = []
+   status = "Local conversation history cleared."
+  } catch { status = "Could not clear conversation history: " + error.localizedDescription }
+ }
+
  func readScreen() {
   status = "Reading the visible screen…"
   screen.readVisibleScreen { [weak self] result in
