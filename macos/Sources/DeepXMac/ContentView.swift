@@ -110,7 +110,7 @@ struct ContentView: View {
       Text("Recent activity").font(.headline)
       ForEach(Array(model.history.prefix(8).enumerated()), id: \.offset) { _, item in Text("• \(item)").font(.caption).textSelection(.enabled) }
      }
-     Text("Current implementation: original animated companion assets, Gemini Live audio session, authenticated local MCP bridge, screen OCR, app launch and approval-gated mouse/keyboard primitives, and SQLite local memory. Finder/browser deep workflows, rich AX tree navigation, persistent menu-bar companion, robust undo and original 3D model renderer remain unfinished.").font(.caption2).foregroundColor(.secondary)
+     Text("Current implementation: six animated companion identities, procedural SceneKit 3D, Gemini Live audio session with bounded reconnect, authenticated loopback MCP bridge, multi-display OCR, accessibility inspection, approval-gated desktop/file actions, cancellable 60-second approvals and local SQLite memory with export/delete and persisted action audit. Original rigged 3D models, browser/app-specific workflows, full undo/recovery and target-Mac validation remain unfinished.").font(.caption2).foregroundColor(.secondary)
     }.padding(22)
    }
   }
