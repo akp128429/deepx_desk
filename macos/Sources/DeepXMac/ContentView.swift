@@ -9,6 +9,8 @@ struct ContentView: View {
     Spacer(); Text("LOCAL CONTROL").font(.caption2).foregroundColor(.secondary)
    }.padding(20)
    Divider()
+   CompanionGallery().padding(.horizontal, 22).padding(.vertical, 14)
+   Divider()
    HStack(alignment: .top, spacing: 18) {
     VStack(alignment: .leading, spacing: 12) {
      Text("Your Mac, under your control").font(.title2.bold())
@@ -18,7 +20,7 @@ struct ContentView: View {
      Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
      Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary)
      Spacer()
-     Text("Implemented: screen OCR and approval-gated app launching. Voice, full mouse/keyboard automation, MCP and memory are not yet implemented.").font(.caption2).foregroundColor(.secondary)
+     Text("Current port status: original companions and screen OCR are bundled. Voice, desktop automation, MCP and memory are still under development.").font(.caption2).foregroundColor(.secondary)
     }.frame(maxWidth: .infinity, alignment: .leading)
     VStack(alignment: .leading, spacing: 10) {
      Text("Command").font(.headline)
