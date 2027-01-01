@@ -1,4 +1,7 @@
 import AppKit
+import AVFoundation
+import CoreGraphics
+import Speech
 import ApplicationServices
 import Combine
 import Foundation
