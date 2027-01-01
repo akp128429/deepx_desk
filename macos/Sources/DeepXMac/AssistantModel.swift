@@ -585,6 +585,12 @@ import Foundation
  private static func canRemember(_ action: PendingAction) -> Bool {
   return ["openApp", "openURL", "scroll", "safeNavigationKey", "openPath", "createFolder", "copyMove"].contains(actionCategory(action))
  }
+ func clearRememberedApprovals() {
+  rememberedActionCategories = []
+  UserDefaults.standard.removeObject(forKey: "deepx.rememberedActionCategories")
+  trustRoutineActions = false
+  status = "All remembered action permissions have been revoked."
+ }
  func approveAndRememberPendingAction() { approvePendingAction(remember: true) }
  func handleVoiceApproval(_ phrase: String) -> Bool {
   guard pendingAction != nil else { return false }
