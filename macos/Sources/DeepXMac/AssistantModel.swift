@@ -143,7 +143,7 @@ import Foundation
   let value = command.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !value.isEmpty else { return }
   if geminiConnected && !value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("click ") && !value.lowercased().hasPrefix("type ") && value.lowercased() != "inspect focus" && value.lowercased() != "tree" && value.lowercased() != "inspect app" && !value.lowercased().hasPrefix("press ") && !value.lowercased().hasPrefix("set ") && !value.lowercased().hasPrefix("create folder ") && !value.lowercased().hasPrefix("copy ") && !value.lowercased().hasPrefix("move ") && !value.lowercased().hasPrefix("trash ") && !["screen", "read screen", "read my screen"].contains(value.lowercased()) { conversation.append("You: " + value); gemini.sendText(value); command = ""; return }
-  if value.lowercased().hasPrefix("open ") {
+  if value.lowercased().hasPrefix("open ") && !value.lowercased().hasPrefix("open path ") {
    let name = String(value.dropFirst(5))
    pendingAction = PendingAction(detail: "Open \(name)", appName: name)
   } else if value.lowercased().hasPrefix("click ") {
@@ -186,7 +186,7 @@ import Foundation
     if !target.isEmpty { pendingAction = PendingAction(detail: "Set “" + target + "” to “" + newValue.prefix(100) + "”", textToType: newValue, axTarget: target, axAction: "set") }
    } else { status = "Use: set exact-accessibility-label=value" }
   } else if ["screen", "read screen", "read my screen"].contains(value.lowercased()) { readScreen() }
-  else { status = "Supported now: Gemini Live voice, screen OCR, accessibility tree, inspect focus, open app, click, type, press and set value. Desktop actions wait for approval."; history.insert(value, at: 0) }
+  else { status = "Supported: Gemini Live voice, screen OCR, AX tree, open app/path, click/type, press/set, create folder, copy, move and Trash. Desktop/file actions require approval."; history.insert(value, at: 0) }
   command = ""
  }
  func approvePendingAction() {
