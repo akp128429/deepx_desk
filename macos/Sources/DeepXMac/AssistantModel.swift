@@ -139,7 +139,8 @@ import Foundation
   case "scroll_screen":
    guard let delta = (args["delta_y"] as? NSNumber)?.intValue, abs(delta) <= 5000, delta != 0 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: delta_y must be between -5000 and 5000 and non-zero."); return }
    action = PendingAction(detail: "Gemini requests vertical scroll: \(delta)", scrollDelta: delta, geminiToolCallID: callID, geminiToolName: name)
-  case "press_key":\n   guard let key = args["key"] as? String, !key.isEmpty, key.count <= 20 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: key is required."); return }
+  case "press_key":
+   guard let key = args["key"] as? String, !key.isEmpty, key.count <= 20 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: key is required."); return }
    action = PendingAction(detail: "Gemini requests key press: " + key, keyToPress: key, geminiToolCallID: callID, geminiToolName: name)
   case "click_screen":
    guard let x = (args["x"] as? NSNumber)?.doubleValue, let y = (args["y"] as? NSNumber)?.doubleValue, x >= 0, y >= 0, x < 20000, y < 20000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: valid x/y coordinates are required."); return }
