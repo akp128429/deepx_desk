@@ -225,7 +225,18 @@ import Foundation
   do { mcpToken = try server.start(); mcpServer = server; mcpRunning = true; status = "MCP server listening on 127.0.0.1:8789/mcp." }
   catch { status = error.localizedDescription }
  }
- func stopMCP() { mcpServer?.stop(); mcpServer = nil; mcpRunning = false; status = "MCP server stopped." }
+ func stopMCP() { mcpServer?.stop(); mcpServer = nil; mcpRunning = false; status = "MCP server stopped. Existing token remains stored for the next start." }
+ func rotateMCPToken() {
+  guard let mcpServer, mcpRunning else { status = "Start MCP before rotating its token."; return }
+  mcpToken = mcpServer.rotateToken()
+  status = "MCP bearer token rotated. Update connected MCP clients using Copy client config."
+ }
+ func revokeMCPToken() {
+  stopMCP()
+  KeychainStore.delete("mcp.bearer.token")
+  mcpToken = ""
+  status = "MCP stopped and bearer token revoked. Existing client configurations are invalid."
+ }
  func copyMCPConfig() {
   let config = ["mcpServers": ["deepx-jarvis": ["url": "http://127.0.0.1:8789/mcp", "headers": ["Authorization": "Bearer " + mcpToken]]]]
   guard let data = try? JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted]), let text = String(data: data, encoding: .utf8) else { return }
