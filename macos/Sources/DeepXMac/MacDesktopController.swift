@@ -15,6 +15,42 @@ final class MacDesktopController {
         up.post(tap: .cghidEventTap)
     }
 
+    func scroll(vertical: Int, horizontal: Int = 0) throws {
+        guard AXIsProcessTrusted() else { throw permissionError() }
+        guard abs(vertical) <= 5000, abs(horizontal) <= 5000, vertical != 0 || horizontal != 0 else {
+            throw NSError(domain: "DeepXDesktop", code: 5, userInfo: [NSLocalizedDescriptionKey: "Scroll amount must be between -5,000 and 5,000."])
+        }
+        guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(vertical), wheel2: Int32(horizontal), wheel3: 0) else {
+            throw NSError(domain: "DeepXDesktop", code: 6, userInfo: [NSLocalizedDescriptionKey: "Could not create scroll event."])
+        }
+        event.post(tap: .cghidEventTap)
+    }
+
+    func pressKey(_ rawKey: String) throws {
+        guard AXIsProcessTrusted() else { throw permissionError() }
+        let key = rawKey.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let mapping: [String: (CGKeyCode, CGEventFlags)] = [
+            "return": (36, []), "enter": (36, []), "tab": (48, []), "escape": (53, []),
+            "delete": (51, []), "backspace": (51, []), "space": (49, []),
+            "up": (126, []), "down": (125, []), "left": (123, []), "right": (124, []),
+            "home": (115, []), "end": (119, []), "pageup": (116, []), "pagedown": (121, []),
+            "cmd+a": (0, .maskCommand), "cmd+c": (8, .maskCommand), "cmd+v": (9, .maskCommand),
+            "cmd+x": (7, .maskCommand), "cmd+z": (6, .maskCommand), "cmd+s": (1, .maskCommand),
+            "cmd+f": (3, .maskCommand), "cmd+w": (13, .maskCommand)
+        ]
+        guard let (code, flags) = mapping[key] else {
+            throw NSError(domain: "DeepXDesktop", code: 7, userInfo: [NSLocalizedDescriptionKey: "Unsupported key. Use return, tab, escape, delete, space, arrows, home/end, pageup/pagedown or an allowed cmd shortcut."])
+        }
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else {
+            throw NSError(domain: "DeepXDesktop", code: 8, userInfo: [NSLocalizedDescriptionKey: "Could not create key event."])
+        }
+        down.flags = flags
+        up.flags = flags
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+    }
+
     func typeText(_ text: String) throws {
         guard AXIsProcessTrusted() else { throw permissionError() }
         guard !text.isEmpty, text.count <= 2000 else {
