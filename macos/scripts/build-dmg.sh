@@ -23,6 +23,7 @@ else
 fi
 codesign --force --deep --sign - "$APP"
 hdiutil create -volname "DeepX Jarvis" -srcfolder "$APP" -ov -format UDZO "$DMG"
+hdiutil verify "$DMG"
 file "$APP/Contents/MacOS/DeepXMac"
 lipo -info "$APP/Contents/MacOS/DeepXMac"
 test -s "$DMG"
