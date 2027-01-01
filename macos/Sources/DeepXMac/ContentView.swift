@@ -151,6 +151,6 @@ struct ContentView: View {
   }
   .frame(minWidth: 900, minHeight: 760)
   .background(Color(nsColor: .windowBackgroundColor))
-  .onAppear { model.loadMemories() }
+  .onAppear { model.loadMemories(); model.restoreUndoOperation() }
  }
 }
