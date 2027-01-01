@@ -338,6 +338,19 @@ import Foundation
   case "get_status": return status
   case "inspect_browser_page": return browser.inspectFrontBrowser()
   case "extract_browser_page": return String(browser.extractActivePageText().prefix(12000))
+  case "list_browser_tabs": return String(browser.listTabs().prefix(12000))
+  case "inspect_browser_forms": return (try? String(browser.inspectForms().prefix(12000))) ?? "ERROR: Could not inspect browser forms. Check browser and Automation permissions."
+  case "prepare_select_browser_tab":
+   guard let wi = (args["window_index"] as? NSNumber)?.intValue, let ti = (args["tab_index"] as? NSNumber)?.intValue, (1...50).contains(wi), (1...100).contains(ti) else { return "ERROR: valid 1-based window_index and tab_index are required." }
+   pendingAction = PendingAction(detail: "MCP request: select browser window \(wi), tab \(ti)", browserOperation: "selectTab", browserWindowIndex: wi, browserTabIndex: ti); return "Prepared. Approve this exact browser tab selection in DeepX Jarvis."
+  case "prepare_fill_browser_form":
+   guard let raw = args["fields"] as? [String: Any], !raw.isEmpty, raw.count <= 50 else { return "ERROR: fields must contain 1–50 CSS selector/value pairs." }
+   var fields: [String: String] = [:]
+   for (key, value) in raw { guard let string = value as? String, !key.isEmpty, key.count <= 300, string.count <= 2000 else { return "ERROR: form values must be text, max 2,000 characters." }; fields[key] = string }
+   pendingAction = PendingAction(detail: "MCP request: fill \(fields.count) browser form field(s); restricted fields are blocked.", browserOperation: "fillForm", browserFields: fields); return "Prepared. Approve this exact form fill in DeepX Jarvis."
+  case "prepare_submit_browser_form":
+   guard let selector = args["selector"] as? String, !selector.isEmpty, selector.count <= 300 else { return "ERROR: form CSS selector (max 300 characters) is required." }
+   pendingAction = PendingAction(detail: "MCP request: submit browser form " + selector, browserOperation: "submitForm", browserSelector: selector); return "Prepared. Approve this exact form submission in DeepX Jarvis."
   case "prepare_open_url":
    guard let url = args["url"] as? String, !url.isEmpty, url.count <= 4096 else { return "ERROR: a complete URL is required." }
    pendingAction = PendingAction(detail: "MCP request: open browser URL " + url, urlToOpen: url); return "Prepared. Approve this exact URL in DeepX Jarvis before opening."
