@@ -131,7 +131,7 @@ private enum CompanionSceneFactory {
 
     static func roundedBox(_ name: String, size: SCNVector3, radius: CGFloat, color: NSColor) -> SCNNode {
         let g = SCNBox(width: CGFloat(size.x), height: CGFloat(size.y), length: CGFloat(size.z), chamferRadius: radius)
-        g chamferSegmentCount = 5
+        g.chamferSegmentCount = 5
         g.firstMaterial = material(color, metallic: 0.18)
         let n = SCNNode(geometry: g); n.name = name
         return n
@@ -186,8 +186,8 @@ private enum CompanionSceneFactory {
             eye.position = SCNVector3(x, 0.22, 0.445); headPivot.addChildNode(eye)
             let blink = SCNAction.sequence([
                 .wait(duration: x < 0 ? 2.7 : 3.05),
-                .scale(to: SCNVector3(0.82, 0.12, 0.42), duration: 0.075),
-                .scale(to: SCNVector3(0.82, 1.16, 0.42), duration: 0.10),
+                .customAction(duration: 0.075) { node, _ in node.scale = SCNVector3(0.82, 0.12, 0.42) },
+                .customAction(duration: 0.10) { node, _ in node.scale = SCNVector3(0.82, 1.16, 0.42) },
                 .wait(duration: 0.12)
             ])
             eye.runAction(.repeatForever(blink))
