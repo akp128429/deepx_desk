@@ -124,10 +124,10 @@ import Foundation
   switch name {
   case "remember_fact":
    guard let fact = args["fact"] as? String, !fact.isEmpty, fact.count <= 1000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: fact must contain 1–1,000 characters."); return }
-   action = PendingAction(detail: "Gemini asks to save this local memory: " + String(fact.prefix(140)), memoryOperation: "save", memoryContent: fact, geminiToolCallID: callID, geminiToolName: name)
+   action = PendingAction(detail: "Gemini asks to save this local memory: " + String(fact.prefix(140)), geminiToolCallID: callID, geminiToolName: name, memoryOperation: "save", memoryContent: fact)
   case "forget_memory":
    guard let fact = args["exact_fact"] as? String, !fact.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: exact_fact is required."); return }
-   action = PendingAction(detail: "Gemini asks to delete this exact local memory: " + String(fact.prefix(140)), memoryOperation: "delete", memoryContent: fact, geminiToolCallID: callID, geminiToolName: name)
+   action = PendingAction(detail: "Gemini asks to delete this exact local memory: " + String(fact.prefix(140)), geminiToolCallID: callID, geminiToolName: name, memoryOperation: "delete", memoryContent: fact)
   case "open_app":
    guard let app = args["app_name"] as? String, !app.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: app_name is required."); return }
    action = PendingAction(detail: "Gemini requests opening app: " + app, appName: app, geminiToolCallID: callID, geminiToolName: name)
