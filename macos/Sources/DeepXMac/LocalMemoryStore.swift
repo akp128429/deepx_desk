@@ -115,6 +115,21 @@ final class LocalMemoryStore {
         return rows
     }
 
+    func updateMemory(old rawOld: String, new rawNew: String) throws {
+        let oldBody = rawOld.trimmingCharacters(in: .whitespacesAndNewlines)
+        let newBody = rawNew.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !oldBody.isEmpty, !newBody.isEmpty, newBody.count <= 1000 else { throw failure("Memory text must contain 1–1,000 characters.") }
+        let secret = try NSRegularExpression(pattern: "(?i)\\b(password|passcode|otp|api[_ -]?key|secret|bearer|private key|token|credential|ssh key)\\b")
+        guard secret.firstMatch(in: newBody, range: NSRange(newBody.startIndex..., in: newBody)) == nil else { throw failure("This looks like a secret or credential. It was not saved.") }
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "UPDATE memories SET body = ? WHERE body = ?", -1, &statement, nil) == SQLITE_OK else { throw failure("Could not prepare memory update.") }
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_text(statement, 1, newBody, -1, transient)
+        sqlite3_bind_text(statement, 2, oldBody, -1, transient)
+        guard sqlite3_step(statement) == SQLITE_DONE, sqlite3_changes(db) > 0 else { throw failure("The original memory was not found.") }
+    }
+
     func deleteExactMemory(_ raw: String) throws {
         let body = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { throw failure("Exact memory text is required.") }
