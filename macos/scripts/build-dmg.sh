@@ -25,6 +25,8 @@ cmake -S "$LLAMA_SRC" -B "$LLAMA_BUILD" \
   -DLLAMA_BUILD_SERVER=ON \
   -DLLAMA_BUILD_TESTS=OFF \
   -DLLAMA_BUILD_EXAMPLES=OFF \
+  -DGGML_NATIVE=OFF \
+  -DGGML_AVX2=ON \
   -DGGML_METAL=OFF
 cmake --build "$LLAMA_BUILD" --config Release --target llama-server -j 2
 LLAMA_SERVER="$(find "$LLAMA_BUILD" -type f -name llama-server -perm -111 -print -quit)"
