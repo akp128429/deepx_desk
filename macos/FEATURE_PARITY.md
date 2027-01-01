@@ -91,7 +91,7 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 - [ ] Revalidate target state/focus before all coordinate and app-specific actions.
 - [x] Add timestamped approval/rejection/cancellation/expiry/success/failure entries to local history and persist them in SQLite chat-history storage.
 - [ ] Add detailed recovery guidance and robust undo for reversible operations.
-- [ ] Add cancel/stop-all control and interrupt active voice/automation immediately.
+- [x] Add dashboard Stop all control to cancel pending approval, stop dictation and Gemini voice, and stop the local MCP listener. A synchronous OS event already in execution cannot be interrupted mid-event.
 - [ ] Never implement unrestricted shell execution or hidden privilege escalation.
 - [ ] Ask for macOS-native permission using supported OS prompts; the user must grant it in System Settings.
 
