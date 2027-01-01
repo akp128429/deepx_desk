@@ -4,6 +4,9 @@ APP="${1:-$(cd "$(dirname "$0")/.." && pwd)/dist/DeepX Jarvis.app}"
 BIN="$APP/Contents/MacOS/DeepXMac"
 test -d "$APP"
 test -x "$BIN"
+test -s "$APP/Contents/Resources/AppIcon.icns"
+test "$(defaults read "$APP/Contents/Info" CFBundleIconFile)" = "AppIcon"
+test -s "$APP/Contents/PkgInfo"
 plutil -lint "$APP/Contents/Info.plist"
 lipo "$BIN" -verify_arch x86_64
 file "$BIN" | grep -q 'x86_64'
@@ -17,4 +20,4 @@ if [ "$WEBP_COUNT" -lt 60 ]; then
   exit 1
 fi
 codesign --verify --deep "$APP"
-echo "PASS: Intel x86_64, Monterey-compatible deployment target, signed app bundle, $WEBP_COUNT original WebP assets."
+echo "PASS: Intel x86_64, Monterey-compatible app bundle, ICNS app icon, PkgInfo, signed bundle, $WEBP_COUNT original WebP assets."
