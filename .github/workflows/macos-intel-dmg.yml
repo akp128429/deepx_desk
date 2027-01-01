@@ -11,6 +11,8 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "12.3"
     steps:
       - uses: actions/checkout@v4
+      - name: Record source revision
+        run: git rev-parse HEAD
       - name: Verify Intel runner
         run: |
           test "$(uname -m)" = "x86_64"
