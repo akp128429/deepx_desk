@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+
 struct ContentView: View {
  @EnvironmentObject private var model: AssistantModel
  var body: some View {
@@ -11,51 +13,86 @@ struct ContentView: View {
    Divider()
    CompanionGallery().padding(.horizontal, 22).padding(.vertical, 14)
    Divider()
-   HStack(alignment: .top, spacing: 18) {
-    VStack(alignment: .leading, spacing: 12) {
-     Text("Your Mac, under your control").font(.title2.bold())
-     Text("Read the screen, speak commands, and approve desktop actions before they execute.").foregroundColor(.secondary)
-     Label(model.accessibilityGranted ? "Accessibility enabled" : "Accessibility permission required", systemImage: model.accessibilityGranted ? "checkmark.shield.fill" : "lock.shield").font(.caption).foregroundColor(model.accessibilityGranted ? .green : .orange)
-     Button("Check macOS permissions") { model.refreshPermissions() }
-     Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
-     Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary)
-     Spacer()
-     Text("Available: original companion loops, speech transcription, speech output, screen OCR, focused-control inspection, app launch, approved click/type, and local SQLite memory. Gemini Live, MCP server, full Finder/browser workflows and robust undo are not yet complete.").font(.caption2).foregroundColor(.secondary)
-    }.frame(maxWidth: .infinity, alignment: .leading)
-    VStack(alignment: .leading, spacing: 10) {
-     Text("Command").font(.headline)
-     TextField("open Safari · read screen · click 500 300 · type hello", text: $model.command).textFieldStyle(.roundedBorder).onSubmit { model.submitCommand() }
-     HStack {
-      Button("Prepare") { model.submitCommand() }.buttonStyle(.borderedProminent)
-      Button(model.isListening ? "Listening…" : "Listen") { model.startListening() }.disabled(model.isListening)
-      Button("Stop") { model.stopListening() }.disabled(!model.isListening)
-      Button("Speak") { model.speakStatus() }
+   ScrollView {
+    VStack(alignment: .leading, spacing: 18) {
+     HStack(alignment: .top, spacing: 18) {
+      VStack(alignment: .leading, spacing: 12) {
+       Text("Your Mac, under your control").font(.title2.bold())
+       Label(model.accessibilityGranted ? "Accessibility enabled" : "Accessibility permission required", systemImage: model.accessibilityGranted ? "checkmark.shield.fill" : "lock.shield").font(.caption).foregroundColor(model.accessibilityGranted ? .green : .orange)
+       Button("Check macOS permissions") { model.refreshPermissions() }
+       Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
+       Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
+      }.frame(maxWidth: .infinity, alignment: .leading)
+      VStack(alignment: .leading, spacing: 10) {
+       Text("Command").font(.headline)
+       TextField("Ask Jarvis or: open Safari · click 500 300 · type hello", text: $model.command).textFieldStyle(.roundedBorder).onSubmit { model.sendToGemini() }
+       HStack {
+        Button("Send") { model.sendToGemini() }.buttonStyle(.borderedProminent)
+        Button(model.isListening ? "Listening…" : "Dictate") { model.startListening() }.disabled(model.isListening)
+        Button("Stop dictation") { model.stopListening() }.disabled(!model.isListening)
+        Button("Speak status") { model.speakStatus() }
+       }
+       if let pending = model.pendingAction {
+        Divider()
+        Text("Approval required").font(.headline).foregroundColor(.orange)
+        Text(pending.detail).textSelection(.enabled)
+        HStack { Button("Reject") { model.rejectPendingAction() }; Button("Approve & execute") { model.approvePendingAction() }.buttonStyle(.borderedProminent) }
+       }
+      }.frame(width: 390, alignment: .leading)
      }
-     if let pending = model.pendingAction {
+     Divider()
+     VStack(alignment: .leading, spacing: 8) {
+      HStack { Text("Gemini Live voice").font(.headline); Spacer(); Text(model.geminiConnected ? "CONNECTED" : "DISCONNECTED").font(.caption2).foregroundColor(model.geminiConnected ? .green : .secondary) }
+      SecureField("Google Gemini API key (stored in macOS Keychain)", text: $model.geminiAPIKey)
+      HStack {
+       Button("Connect live voice") { model.connectGemini() }.buttonStyle(.borderedProminent)
+       Button("Disconnect") { model.disconnectGemini() }.disabled(!model.geminiConnected)
+      }
+      Text("Live microphone audio streams to Gemini; spoken replies play through your Mac. A Google API key and microphone permission are required.").font(.caption).foregroundColor(.secondary)
+      ScrollView {
+       VStack(alignment: .leading, spacing: 5) {
+        ForEach(Array(model.conversation.suffix(12).enumerated()), id: \.offset) { _, line in
+         Text(line).font(.system(.caption, design: .rounded)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+        }
+       }.padding(8)
+      }.frame(height: 110).background(Color.secondary.opacity(0.07)).clipShape(RoundedRectangle(cornerRadius: 8))
+     }
+     Divider()
+     VStack(alignment: .leading, spacing: 8) {
+      HStack { Text("MCP bridge").font(.headline); Spacer(); Text(model.mcpRunning ? "RUNNING" : "STOPPED").font(.caption2).foregroundColor(model.mcpRunning ? .green : .secondary) }
+      Text("Authenticated loopback endpoint: 127.0.0.1:8789/mcp").font(.caption).foregroundColor(.secondary)
+      HStack {
+       Button(model.mcpRunning ? "Stop MCP" : "Start MCP") { model.mcpRunning ? model.stopMCP() : model.startMCP() }
+       Button("Copy client config") { model.copyMCPConfig() }.disabled(model.mcpToken.isEmpty)
+      }
+      Text("MCP tools can read status/screen/focused control and prepare app, click or typing actions. Every desktop action still waits for your approval here.").font(.caption).foregroundColor(.secondary)
+     }
+     Divider()
+     VStack(alignment: .leading, spacing: 8) {
+      Text("Local memory").font(.headline)
+      HStack {
+       TextField("Save a fact on this Mac (manual only)", text: $model.memoryDraft)
+       Button("Save") { model.saveMemory() }.disabled(model.memoryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+       Button("Refresh") { model.loadMemories() }
+      }
+      ForEach(Array(model.memories.prefix(5).enumerated()), id: \.offset) { _, item in Text("• \(item)").font(.caption).foregroundColor(.secondary) }
+     }
+     if !model.screenText.isEmpty {
       Divider()
-      Text("Approval required").font(.headline).foregroundColor(.orange)
-      Text(pending.detail).textSelection(.enabled)
-      HStack { Button("Reject") { model.rejectPendingAction() }; Button("Approve & execute") { model.approvePendingAction() }.buttonStyle(.borderedProminent) }
+      VStack(alignment: .leading) {
+       Text("Visible screen text").font(.headline)
+       Text(model.screenText).font(.system(.caption, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+      }
      }
-     Divider(); Text("Recent activity").font(.headline)
-     ForEach(Array(model.history.prefix(8).enumerated()), id: \.offset) { _, item in Text("• \(item)").font(.caption).textSelection(.enabled) }
-    }.frame(width: 330, alignment: .leading)
-   }.padding(22)
-   if !model.screenText.isEmpty {
-    Divider()
-    VStack(alignment: .leading) { Text("Visible screen text").font(.headline); ScrollView { Text(model.screenText).font(.system(.caption, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(maxHeight: 130) }.padding(16)
+     VStack(alignment: .leading, spacing: 6) {
+      Text("Recent activity").font(.headline)
+      ForEach(Array(model.history.prefix(8).enumerated()), id: \.offset) { _, item in Text("• \(item)").font(.caption).textSelection(.enabled) }
+     }
+     Text("Current implementation: original animated companion assets, Gemini Live audio session, authenticated local MCP bridge, screen OCR, app launch and approval-gated mouse/keyboard primitives, and SQLite local memory. Finder/browser deep workflows, rich AX tree navigation, persistent menu-bar companion, robust undo and original 3D model renderer remain unfinished.").font(.caption2).foregroundColor(.secondary)
+    }.padding(22)
    }
-   Divider()
-   VStack(alignment: .leading, spacing: 8) {
-    Text("Local memory").font(.headline)
-    HStack {
-     TextField("Save a fact on this Mac (manual only)", text: $model.memoryDraft)
-     Button("Save") { model.saveMemory() }.disabled(model.memoryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-     Button("Refresh") { model.loadMemories() }
-    }
-    ForEach(Array(model.memories.prefix(5).enumerated()), id: \.offset) { _, item in Text("• \(item)").font(.caption).foregroundColor(.secondary) }
-   }.padding(.horizontal, 22).padding(.vertical, 10)
   }
+  .frame(minWidth: 900, minHeight: 760)
   .background(Color(nsColor: .windowBackgroundColor))
   .onAppear { model.loadMemories() }
  }
