@@ -15,15 +15,18 @@ final class GeminiLiveSession: NSObject {
     private var onText: (String) -> Void = { _ in }
     private var onStatus: (String) -> Void = { _ in }
     private var onAudioActivity: (Bool) -> Void = { _ in }
+    private var onToolCall: (String, [String: Any], String?) -> Void = { _, _, _ in }
 
     func connect(apiKey: String, model: String, systemPrompt: String,
                  onText: @escaping (String) -> Void,
                  onStatus: @escaping (String) -> Void,
-                 onAudioActivity: @escaping (Bool) -> Void = { _ in }) {
+                 onAudioActivity: @escaping (Bool) -> Void = { _ in },
+                 onToolCall: @escaping (String, [String: Any], String?) -> Void = { _, _, _ in }) {
         disconnect()
         self.onText = onText
         self.onStatus = onStatus
         self.onAudioActivity = onAudioActivity
+        self.onToolCall = onToolCall
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             onStatus("Gemini API key is required.")
             return
@@ -54,6 +57,20 @@ final class GeminiLiveSession: NSObject {
                     "activityHandling": "START_OF_ACTIVITY_INTERRUPTS",
                     "automaticActivityDetection": ["disabled": false, "prefixPaddingMs": 60, "silenceDurationMs": 600]
                 ],
+                "tools": [["functionDeclarations": [
+                    ["name":"open_app","description":"Prepare opening a named installed Mac application. User approval is required.","parameters":["type":"OBJECT","properties":["app_name":["type":"STRING"]],"required":["app_name"]]],
+                    ["name":"click_screen","description":"Prepare clicking a screen coordinate. User approval is required.","parameters":["type":"OBJECT","properties":["x":["type":"NUMBER"],"y":["type":"NUMBER"]],"required":["x","y"]]],
+                    ["name":"type_text","description":"Prepare typing text into the focused app. User approval is required.","parameters":["type":"OBJECT","properties":["text":["type":"STRING"]],"required":["text"]]],
+                    ["name":"press_element","description":"Prepare pressing an exact accessibility element in the frontmost app. User approval is required.","parameters":["type":"OBJECT","properties":["target":["type":"STRING"]],"required":["target"]]],
+                    ["name":"set_element_value","description":"Prepare setting an accessibility text field. User approval is required.","parameters":["type":"OBJECT","properties":["target":["type":"STRING"],"value":["type":"STRING"]],"required":["target","value"]]],
+                    ["name":"read_screen","description":"Capture and OCR the visible screen after the user requests screen understanding.","parameters":["type":"OBJECT","properties":[:]]],
+                    ["name":"inspect_accessibility_tree","description":"Read bounded accessibility controls from the frontmost app.","parameters":["type":"OBJECT","properties":[:]]],
+                    ["name":"open_path","description":"Prepare opening a local file or folder. User approval is required.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]],
+                    ["name":"create_folder","description":"Prepare creating a local folder. User approval is required.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]],
+                    ["name":"copy_item","description":"Prepare copying a local item without overwriting. User approval is required.","parameters":["type":"OBJECT","properties":["source":["type":"STRING"],"destination":["type":"STRING"]],"required":["source","destination"]]],
+                    ["name":"move_item","description":"Prepare moving a local item without overwriting. User approval is required.","parameters":["type":"OBJECT","properties":["source":["type":"STRING"],"destination":["type":"STRING"]],"required":["source","destination"]]],
+                    ["name":"trash_item","description":"Prepare moving a local item to Trash. User approval is required.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]]
+                ]]],
                 "inputAudioTranscription": [:],
                 "outputAudioTranscription": [:],
                 "contextWindowCompression": ["slidingWindow": [:]],
@@ -88,6 +105,12 @@ final class GeminiLiveSession: NSObject {
         session?.invalidateAndCancel()
         session = nil
         onAudioActivity(false)
+    }
+
+    func sendToolResponse(id: String?, name: String, result: String) {
+        var response: [String: Any] = ["name": name, "response": ["result": result]]
+        if let id { response["id"] = id }
+        sendJSON(["toolResponse": ["functionResponses": [response]]])
     }
 
     private func sendJSON(_ value: [String: Any]) {
@@ -130,6 +153,15 @@ final class GeminiLiveSession: NSObject {
             return
         }
         if let handle = (root["sessionResumptionUpdate"] as? [String: Any])?["newHandle"] as? String, !handle.isEmpty { KeychainStore.set(handle, for: "gemini.session.handle") }
+        if let call = root["toolCall"] as? [String: Any], let calls = call["functionCalls"] as? [[String: Any]] {
+            for item in calls {
+                let name = item["name"] as? String ?? ""
+                let args = item["args"] as? [String: Any] ?? [:]
+                let id = item["id"] as? String
+                if !name.isEmpty { onToolCall(name, args, id) }
+            }
+            return
+        }
         guard let content = root["serverContent"] as? [String: Any] else { return }
         if let input = content["inputTranscription"] as? [String: Any],
            let text = input["text"] as? String, !text.isEmpty {
