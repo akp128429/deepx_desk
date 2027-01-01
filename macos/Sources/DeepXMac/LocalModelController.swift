@@ -98,7 +98,8 @@ final class LocalModelController: ObservableObject {
         process.executableURL = executable
         process.arguments = ["--model", modelDirectory.appendingPathComponent(option.fileName).path,
                              "--host", "127.0.0.1", "--port", String(port),
-                             "--ctx-size", "2048", "--threads", "2", "--n-gpu-layers", "0",
+                             "--ctx-size", "2048", "--batch-size", "128", "--ubatch-size", "64",
+                             "--threads", "2", "--threads-batch", "2", "--n-gpu-layers", "0",
                              "--parallel", "1", "--no-webui"]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
