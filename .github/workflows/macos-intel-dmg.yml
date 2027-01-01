@@ -1,0 +1,26 @@
+name: macOS Intel DMG
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos-intel-port]
+    paths: ["macos/**", ".github/workflows/macos-intel-dmg.yml"]
+jobs:
+  build:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Intel app and DMG
+        working-directory: macos
+        run: |
+          chmod +x scripts/build-dmg.sh
+          scripts/build-dmg.sh
+      - name: Verify architecture and artifact
+        run: |
+          file "macos/dist/DeepX Jarvis.app/Contents/MacOS/DeepXMac"
+          lipo -info "macos/dist/DeepX Jarvis.app/Contents/MacOS/DeepXMac"
+          test -s "macos/dist/DeepX-Jarvis-macOS-Intel.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeepX-Jarvis-macOS-Intel-DMG
+          path: macos/dist/DeepX-Jarvis-macOS-Intel.dmg
+          if-no-files-found: error
