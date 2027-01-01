@@ -25,7 +25,7 @@ struct ContentView: View {
     VStack(alignment: .leading, spacing: 10) {
      Text("Command").font(.headline)
      TextField("Try: open Safari  /  read screen", text: $model.command).textFieldStyle(.roundedBorder).onSubmit { model.submitCommand() }
-     Button("Prepare action") { model.submitCommand() }.buttonStyle(.borderedProminent)
+     HStack { Button("Prepare action") { model.submitCommand() }.buttonStyle(.borderedProminent); Button(model.isListening ? "Listening…" : "Listen") { model.startListening() }.disabled(model.isListening); Button("Stop") { model.stopListening() }.disabled(!model.isListening); Button("Speak status") { model.speakStatus() } }
      if let pending = model.pendingAction {
       Divider(); Text("Approval required").font(.headline).foregroundColor(.orange); Text(pending.detail)
       HStack { Button("Reject") { model.rejectPendingAction() }; Button("Approve & execute") { model.approvePendingAction() }.buttonStyle(.borderedProminent) }
