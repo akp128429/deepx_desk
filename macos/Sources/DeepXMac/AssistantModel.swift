@@ -64,6 +64,7 @@ import Foundation
  private let voiceInput = VoiceInputController()
  private let voiceOutput = VoiceOutputController()
  private var pendingExpiryTask: Task<Void, Never>?
+ private var startupBackupAttempted = false
 
  private static func isRoutineAction(_ action: PendingAction) -> Bool {
   if action.appName != nil || action.scrollDelta != nil { return true }
@@ -330,7 +331,16 @@ import Foundation
   if conversation.count > 100 { conversation.removeFirst(conversation.count - 100) }
   memoryStore?.appendChat(line)
  }
- func loadMemories() { memories = memoryStore?.recent() ?? []; conversation = memoryStore?.recentChat() ?? [] }
+ func loadMemories() {
+  memories = memoryStore?.recent() ?? []
+  conversation = memoryStore?.recentChat() ?? []
+  if !startupBackupAttempted {
+   startupBackupAttempted = true
+   if let backup = try? memoryStore?.createRotatingBackup(keep: 5) {
+    status = "Automatic local database backup refreshed: " + (backup?.lastPathComponent ?? "completed")
+   }
+  }
+ }
  func deleteMemory(_ exact: String) {
   do {
    guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 9, userInfo: [NSLocalizedDescriptionKey: "Local memory database is unavailable."]) }
