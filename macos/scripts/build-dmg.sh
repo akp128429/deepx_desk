@@ -13,7 +13,7 @@ BIN="$ROOT/.build/x86_64-apple-macosx/release/DeepXMac"
 test -x "$BIN"
 cp "$BIN" "$APP/Contents/MacOS/DeepXMac"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
-RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 1 -type d -name "*.resources" -print -quit)"
+RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d \\( -name "*.bundle" -o -name "*.resources" \\) -print -quit)"
 if [ -n "$RESOURCE_BUNDLE" ] && [ -d "$RESOURCE_BUNDLE" ]; then
   cp -R "$RESOURCE_BUNDLE" "$APP/Contents/Resources/"
 else
