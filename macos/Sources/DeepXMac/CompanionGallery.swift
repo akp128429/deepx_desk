@@ -5,7 +5,6 @@ import SwiftUI
 private struct Companion: Identifiable {
     let id: String
     let title: String
-    var idle: String { "\(id)_idle" }
 }
 
 struct CompanionGallery: View {
@@ -47,7 +46,8 @@ struct CompanionGallery: View {
                     }
                 }
             }
-            Text("Original animated states switch between idle, listening, thinking and speaking.").font(.caption2).foregroundColor(.secondary)
+            Text("Original animated states switch between idle, listening, thinking and speaking.")
+                .font(.caption2).foregroundColor(.secondary)
         }
     }
 }
@@ -61,13 +61,34 @@ private struct AnimatedWebPView: View {
         let parts = resource.split(separator: "/")
         let name = String(parts.last ?? "")
         let folder = parts.dropLast().joined(separator: "/")
-        if let url = Bundle.module.url(forResource: name, withExtension: "webp", subdirectory: "Companions/" + folder),
-           let source = CGImageSourceCreateWithURL(url as CFURL, nil) {
-            let count = CGImageSourceGetCount(source)
-            self.frames = (0..<count).compactMap { CGImageSourceCreateImageAtIndex(source, $0, nil) }
-        } else {
-            self.frames = []
+        let subdirectory = "Companions/" + folder
+
+        // Never touch Bundle.module here: SwiftPM's generated accessor traps when its
+        // resource bundle is not where the generated code expects inside a .app.
+        var candidates: [URL] = []
+        if let root = Bundle.main.resourceURL { candidates.append(root) }
+        if let root = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources", isDirectory: true) as URL? {
+            candidates.append(root)
         }
+        if let root = Bundle.main.resourceURL {
+            let bundleNames = ["DeepXMac_DeepXMac.bundle", "DeepXMac.bundle"]
+            for bundleName in bundleNames {
+                let bundleURL = root.appendingPathComponent(bundleName, isDirectory: true)
+                if let bundle = Bundle(url: bundleURL), let bundleRoot = bundle.resourceURL {
+                    candidates.append(bundleRoot)
+                }
+            }
+        }
+
+        var loaded: [CGImage] = []
+        for candidate in candidates {
+            guard let url = BundleResourceLocator.url(name: name, extension: "webp", subdirectory: subdirectory, root: candidate),
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { continue }
+            let count = CGImageSourceGetCount(source)
+            loaded = (0..<count).compactMap { CGImageSourceCreateImageAtIndex(source, $0, nil) }
+            if !loaded.isEmpty { break }
+        }
+        self.frames = loaded
     }
 
     var body: some View {
@@ -76,10 +97,16 @@ private struct AnimatedWebPView: View {
         } else {
             TimelineView(.animation(minimumInterval: 0.12, paused: false)) { timeline in
                 let frame = Int(timeline.date.timeIntervalSinceReferenceDate / 0.12) % frames.count
-                Image(decorative: frames[frame], scale: 1)
-                    .resizable()
-                    .scaledToFit()
+                Image(decorative: frames[frame], scale: 1).resizable().scaledToFit()
             }
         }
+    }
+}
+
+private enum BundleResourceLocator {
+    static func url(name: String, extension ext: String, subdirectory: String, root: URL) -> URL? {
+        let direct = root.appendingPathComponent(subdirectory, isDirectory: true).appendingPathComponent(name + "." + ext)
+        if FileManager.default.fileExists(atPath: direct.path) { return direct }
+        return Bundle(url: root)?.url(forResource: name, withExtension: ext, subdirectory: subdirectory)
     }
 }
