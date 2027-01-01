@@ -4,12 +4,20 @@ import Darwin
 final class LocalMCPServer {
     private let port: UInt16 = 8789
     private let queue = DispatchQueue(label: "ai.skydive.deepx.mcp.accept")
+    private let clients = OperationQueue()
     private var listener: Int32 = -1
     private var running = false
     private var token = ""
     private let handler: (String, [String: Any]) -> String
+    private let maxHeaderBytes = 16 * 1024
+    private let maxBodyBytes = 256 * 1024
 
-    init(handler: @escaping (String, [String: Any]) -> String) { self.handler = handler }
+    init(handler: @escaping (String, [String: Any]) -> String) {
+        self.handler = handler
+        clients.name = "ai.skydive.deepx.mcp.clients"
+        clients.maxConcurrentOperationCount = 4
+        clients.qualityOfService = .userInitiated
+    }
 
     func start() throws -> String {
         if running { return token }
@@ -39,62 +47,108 @@ final class LocalMCPServer {
 
     func stop() {
         running = false
-        if listener >= 0 { Darwin.shutdown(listener, SHUT_RDWR); Darwin.close(listener); listener = -1 }
+        if listener >= 0 {
+            Darwin.shutdown(listener, SHUT_RDWR)
+            Darwin.close(listener)
+            listener = -1
+        }
+        clients.cancelAllOperations()
     }
 
     private func acceptLoop() {
         while running {
             let client = Darwin.accept(listener, nil, nil)
-            if client < 0 { if !running { break }; continue }
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in self?.serve(client) }
+            if client < 0 {
+                if !running { break }
+                continue
+            }
+            clients.addOperation { [weak self] in self?.serve(client) }
         }
     }
 
     private func serve(_ fd: Int32) {
         defer { Darwin.shutdown(fd, SHUT_RDWR); Darwin.close(fd) }
+        var timeout = timeval(tv_sec: 5, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+
         var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 8192)
+        var buffer = [UInt8](repeating: 0, count: 4096)
         var headerEnd: Range<Data.Index>?
-        while data.count < 1_100_000 && headerEnd == nil {
+        while data.count <= maxHeaderBytes && headerEnd == nil {
             let n = buffer.withUnsafeMutableBytes { Darwin.recv(fd, $0.baseAddress, $0.count, 0) }
             if n <= 0 { return }
             data.append(contentsOf: buffer.prefix(n))
-            headerEnd = data.range(of: Data([13,10,13,10]))
+            headerEnd = data.range(of: Data([13, 10, 13, 10]))
         }
-        guard let split = headerEnd,
-              let header = String(data: data[..<split.lowerBound], encoding: .utf8) else { return }
+        guard let split = headerEnd, split.lowerBound <= maxHeaderBytes,
+              let header = String(data: data[..<split.lowerBound], encoding: .utf8) else {
+            respond(fd, status: 413, body: ["error": "HTTP headers too large or malformed"])
+            return
+        }
+
         let lines = header.components(separatedBy: "\r\n")
         let first = lines.first?.split(separator: " ") ?? []
-        guard first.count >= 2, first[0] == "POST", first[1] == "/mcp" else {
-            respond(fd, status: 404, body: ["error": "POST /mcp only"]); return
+        guard first.count == 3, first[0] == "POST", first[1] == "/mcp", first[2].hasPrefix("HTTP/1.") else {
+            respond(fd, status: 404, body: ["error": "POST /mcp only"])
+            return
         }
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
             let pair = line.split(separator: ":", maxSplits: 1).map(String.init)
-            if pair.count == 2 { headers[pair[0].trimmingCharacters(in: .whitespaces).lowercased()] = pair[1].trimmingCharacters(in: .whitespaces) }
+            if pair.count == 2 {
+                headers[pair[0].trimmingCharacters(in: .whitespaces).lowercased()] = pair[1].trimmingCharacters(in: .whitespaces)
+            }
         }
         guard headers["authorization"] == "Bearer \(token)" else {
-            respond(fd, status: 401, body: ["error": "Unauthorized"]); return
+            respond(fd, status: 401, body: ["error": "Unauthorized"])
+            return
         }
-        let contentLength = min(Int(headers["content-length"] ?? "0") ?? 0, 1_000_000)
+        guard headers["transfer-encoding"] == nil else {
+            respond(fd, status: 400, body: ["error": "Transfer-Encoding is not supported"])
+            return
+        }
+        guard let contentType = headers["content-type"]?.lowercased(),
+              contentType.contains("application/json") else {
+            respond(fd, status: 415, body: ["error": "Content-Type must be application/json"])
+            return
+        }
+        guard let rawLength = headers["content-length"], let contentLength = Int(rawLength),
+              contentLength > 0, contentLength <= maxBodyBytes else {
+            respond(fd, status: 413, body: ["error": "Content-Length must be between 1 and 262144 bytes"])
+            return
+        }
+
         let bodyStart = split.upperBound
         while data.count - bodyStart < contentLength {
-            let n = Darwin.recv(fd, &buffer, buffer.count, 0)
+            let n = buffer.withUnsafeMutableBytes { Darwin.recv(fd, $0.baseAddress, $0.count, 0) }
             if n <= 0 { return }
-            data.append(buffer, count: n)
+            data.append(contentsOf: buffer.prefix(n))
+            if data.count - bodyStart > maxBodyBytes { return }
         }
         let bodyData = data.subdata(in: bodyStart..<(bodyStart + contentLength))
         guard let request = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
-              let method = request["method"] as? String else {
-            respond(fd, status: 400, body: ["error": "Invalid JSON-RPC request"]); return
+              request["jsonrpc"] as? String == "2.0",
+              let method = request["method"] as? String, !method.isEmpty else {
+            respond(fd, status: 400, body: ["error": "Invalid JSON-RPC 2.0 request"])
+            return
         }
         let id = request["id"] ?? NSNull()
         let params = request["params"] as? [String: Any] ?? [:]
-        if method.hasPrefix("notifications/") { respond(fd, status: 202, body: [:]); return }
+        if method.hasPrefix("notifications/") {
+            respond(fd, status: 202, body: [:])
+            return
+        }
+
         var result: [String: Any]
         switch method {
         case "initialize":
-            result = ["protocolVersion": "2025-06-18", "capabilities": ["tools": ["listChanged": false]], "serverInfo": ["name": "deepx-jarvis-macos", "version": "0.2.0"]]
+            let requested = params["protocolVersion"] as? String ?? "2025-06-18"
+            result = [
+                "protocolVersion": requested,
+                "capabilities": ["tools": ["listChanged": false]],
+                "serverInfo": ["name": "deepx-jarvis-macos", "version": "0.3.0"]
+            ]
         case "ping":
             result = [:]
         case "tools/list":
@@ -125,17 +179,27 @@ final class LocalMCPServer {
             let output = handler(name, args)
             result = ["content": [["type":"text","text":output]], "isError": output.hasPrefix("ERROR:")]
         default:
-            respond(fd, status: 200, body: ["jsonrpc":"2.0","id":id,"error":["code":-32601,"message":"Method not found"]]); return
+            respond(fd, status: 200, body: ["jsonrpc":"2.0","id":id,"error":["code":-32601,"message":"Method not found"]])
+            return
         }
         respond(fd, status: 200, body: ["jsonrpc":"2.0","id":id,"result":result])
     }
 
     private func respond(_ fd: Int32, status: Int, body: [String: Any]) {
         let payload = (try? JSONSerialization.data(withJSONObject: body, options: [.fragmentsAllowed])) ?? Data("{}".utf8)
-        let label = status == 200 ? "OK" : status == 202 ? "Accepted" : status == 401 ? "Unauthorized" : status == 404 ? "Not Found" : "Bad Request"
+        let label = status == 200 ? "OK" : status == 202 ? "Accepted" : status == 401 ? "Unauthorized" : status == 404 ? "Not Found" : status == 413 ? "Payload Too Large" : status == 415 ? "Unsupported Media Type" : "Bad Request"
         let header = "HTTP/1.1 \(status) \(label)\r\nContent-Type: application/json\r\nContent-Length: \(payload.count)\r\nConnection: close\r\n\r\n"
-        _ = header.withCString { Darwin.send(fd, $0, strlen($0), 0) }
-        payload.withUnsafeBytes { raw in if let base = raw.baseAddress { _ = Darwin.send(fd, base, raw.count, 0) } }
+        var response = Data(header.utf8)
+        response.append(payload)
+        response.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            var sent = 0
+            while sent < raw.count {
+                let n = Darwin.send(fd, base.advanced(by: sent), raw.count - sent, 0)
+                if n <= 0 { break }
+                sent += n
+            }
+        }
     }
 
     private func error(_ text: String) -> NSError {
