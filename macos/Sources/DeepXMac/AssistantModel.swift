@@ -224,7 +224,7 @@ import Foundation
    pendingAction = PendingAction(detail: "MCP request: click (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y)); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
   case "prepare_scroll":
    guard let delta = (args["delta_y"] as? NSNumber)?.intValue, abs(delta) <= 5000, delta != 0 else { return "ERROR: delta_y must be between -5000 and 5000 and non-zero." }
-   pendingAction = PendingAction(detail: "MCP request: vertical scroll \\(delta)", scrollDelta: delta); return "Prepared. Approve this exact action in DeepX Jarvis."
+   pendingAction = PendingAction(detail: "MCP request: vertical scroll (delta)", scrollDelta: delta); return "Prepared. Approve this exact action in DeepX Jarvis."
   case "prepare_key":
    guard let key = args["key"] as? String, !key.isEmpty, key.count <= 20 else { return "ERROR: key is required." }
    pendingAction = PendingAction(detail: "MCP request: key press " + key, keyToPress: key); return "Prepared. Approve this exact action in DeepX Jarvis."
@@ -342,7 +342,9 @@ import Foundation
     loadMemories()
    }
    else if let appName = action.appName { try apps.open(appName) }
-   else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }\n   else if let delta = action.scrollDelta { try desktop.scroll(vertical: delta) }\n   else if let key = action.keyToPress { try desktop.pressKey(key) }
+   else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
+   else if let delta = action.scrollDelta { try desktop.scroll(vertical: delta) }
+   else if let key = action.keyToPress { try desktop.pressKey(key) }
    else if let op = action.fileOperation, let path = action.path1 {
     switch op {
     case "open": try files.openPath(path)
@@ -376,7 +378,9 @@ struct PendingAction: Identifiable {
  let detail: String
  let createdAt = Date()
  var appName: String? = nil
- var clickPoint: CGPoint? = nil\n var scrollDelta: Int? = nil\n var keyToPress: String? = nil
+ var clickPoint: CGPoint? = nil
+ var scrollDelta: Int? = nil
+ var keyToPress: String? = nil
  var textToType: String? = nil
  var axTarget: String? = nil
  var axAction: String? = nil
