@@ -82,7 +82,9 @@ private struct AnimatedWebPView: View {
 
         var loaded: [CGImage] = []
         for candidate in candidates {
-            guard let url = BundleResourceLocator.url(name: name, extension: "webp", subdirectory: subdirectory, root: candidate),
+            let url = BundleResourceLocator.url(name: name, extension: "webp", subdirectory: subdirectory, root: candidate)
+                ?? candidate.appendingPathComponent(name + ".webp")
+            guard FileManager.default.fileExists(atPath: url.path),
                   let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { continue }
             let count = CGImageSourceGetCount(source)
             loaded = (0..<count).compactMap { CGImageSourceCreateImageAtIndex(source, $0, nil) }
