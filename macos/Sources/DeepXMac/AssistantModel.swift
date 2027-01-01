@@ -171,6 +171,15 @@ import Foundation
    gemini.sendToolResponse(id: callID, name: name, result: String(browser.extractActivePageText().prefix(12000)))
    return
   }
+  if name == "list_browser_tabs" {
+   gemini.sendToolResponse(id: callID, name: name, result: String(browser.listTabs().prefix(12000)))
+   return
+  }
+  if name == "inspect_browser_forms" {
+   do { gemini.sendToolResponse(id: callID, name: name, result: String(try browser.inspectForms().prefix(12000))) }
+   catch { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: " + error.localizedDescription) }
+   return
+  }
   guard pendingAction == nil else {
    gemini.sendToolResponse(id: callID, name: name, result: "Another action is already awaiting user approval. Wait until it is approved or rejected.")
    return
@@ -186,6 +195,17 @@ import Foundation
   case "open_url":
    guard let url = args["url"] as? String, !url.isEmpty, url.count <= 4096 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: a complete URL is required."); return }
    action = PendingAction(detail: "Gemini requests opening browser URL: " + url, urlToOpen: url, geminiToolCallID: callID, geminiToolName: name)
+  case "select_browser_tab":
+   guard let wi = (args["window_index"] as? NSNumber)?.intValue, let ti = (args["tab_index"] as? NSNumber)?.intValue, (1...50).contains(wi), (1...100).contains(ti) else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: window_index and tab_index must be valid 1-based indexes."); return }
+   action = PendingAction(detail: "Gemini requests selecting browser window \(wi), tab \(ti)", geminiToolCallID: callID, geminiToolName: name, browserOperation: "selectTab", browserWindowIndex: wi, browserTabIndex: ti)
+  case "fill_browser_form":
+   guard let raw = args["fields"] as? [String: Any], !raw.isEmpty, raw.count <= 50 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: fields must contain 1–50 CSS selector/value pairs."); return }
+   var fields: [String: String] = [:]
+   for (key, value) in raw { guard let string = value as? String, !key.isEmpty, key.count <= 300, string.count <= 2000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: form values must be text, max 2,000 characters."); return }; fields[key] = string }
+   action = PendingAction(detail: "Gemini requests filling \(fields.count) browser form field(s). Restricted fields are blocked.", geminiToolCallID: callID, geminiToolName: name, browserOperation: "fillForm", browserFields: fields)
+  case "submit_browser_form":
+   guard let selector = args["selector"] as? String, !selector.isEmpty, selector.count <= 300 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: a form CSS selector (max 300 characters) is required."); return }
+   action = PendingAction(detail: "Gemini requests submitting browser form matching: " + selector, geminiToolCallID: callID, geminiToolName: name, browserOperation: "submitForm", browserSelector: selector)
   case "open_app":
    guard let app = args["app_name"] as? String, !app.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: app_name is required."); return }
    action = PendingAction(detail: "Gemini requests opening app: " + app, appName: app, geminiToolCallID: callID, geminiToolName: name)
@@ -639,6 +659,9 @@ import Foundation
    }
    else if let appName = action.appName { try apps.open(appName) }
    else if let url = action.urlToOpen { try browser.openURL(url) }
+   else if action.browserOperation == "selectTab", let wi = action.browserWindowIndex, let ti = action.browserTabIndex { status = try browser.selectTab(windowIndex: wi, tabIndex: ti) }
+   else if action.browserOperation == "fillForm", let fields = action.browserFields { status = try browser.fillForm(fields: fields) }
+   else if action.browserOperation == "submitForm", let selector = action.browserSelector { status = try browser.submitForm(selector: selector) }
    else if let point = action.clickPoint, let end = action.dragEndPoint { try desktop.drag(from: point, to: end) }
    else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y, button: action.mouseButton == "right" ? .right : .left, clickCount: action.clickCount) }
    else if let delta = action.scrollDelta { try desktop.scroll(vertical: delta) }
@@ -762,4 +785,9 @@ struct PendingAction: Identifiable {
  var geminiToolName: String? = nil
  var memoryOperation: String? = nil
  var memoryContent: String? = nil
+ var browserOperation: String? = nil
+ var browserWindowIndex: Int? = nil
+ var browserTabIndex: Int? = nil
+ var browserFields: [String: String]? = nil
+ var browserSelector: String? = nil
 }
