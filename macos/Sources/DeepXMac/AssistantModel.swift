@@ -89,6 +89,11 @@ import Foundation
  func approvePendingAction() {
   guard let action = pendingAction else { return }
   pendingAction = nil
+  guard Date().timeIntervalSince(action.createdAt) <= 60 else {
+   history.insert("EXPIRED · \(action.detail)", at: 0)
+   status = "Approval expired after 60 seconds. Prepare the action again."
+   return
+  }
   do {
    if let appName = action.appName { try apps.open(appName) }
    else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
@@ -111,6 +116,7 @@ import Foundation
 struct PendingAction: Identifiable {
  let id = UUID()
  let detail: String
+ let createdAt = Date()
  var appName: String? = nil
  var clickPoint: CGPoint? = nil
  var textToType: String? = nil
