@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Security
 
 final class GeminiLiveSession: NSObject {
     private let queue = DispatchQueue(label: "ai.skydive.deepx.live", qos: .userInitiated)
