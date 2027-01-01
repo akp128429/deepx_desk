@@ -5,7 +5,7 @@ BIN="$APP/Contents/MacOS/DeepXMac"
 test -d "$APP"
 test -x "$BIN"
 test -s "$APP/Contents/Resources/AppIcon.icns"
-test "$(defaults read "$APP/Contents/Info" CFBundleIconFile)" = "AppIcon"
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$APP/Contents/Info.plist")" = "AppIcon"
 test -s "$APP/Contents/PkgInfo"
 plutil -lint "$APP/Contents/Info.plist"
 lipo "$BIN" -verify_arch x86_64
