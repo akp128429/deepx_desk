@@ -11,6 +11,9 @@ import Foundation
  @Published var history: [String] = []
  @Published var accessibilityGranted = AXIsProcessTrusted()
  @Published var isListening = false
+ @Published var memoryDraft = ""
+ @Published var memories: [String] = []
+ private lazy var memoryStore: LocalMemoryStore? = try? LocalMemoryStore()
  private let screen = ScreenUnderstanding()
  private let apps = MacAppController()
  private let desktop = MacDesktopController()
@@ -39,6 +42,16 @@ import Foundation
   status = "Voice input stopped."
  }
  func speakStatus() { voiceOutput.speak(status) }
+ func loadMemories() { memories = memoryStore?.recent() ?? [] }
+ func saveMemory() {
+  do {
+   guard let memoryStore else { throw NSError(domain: "DeepXMemory", code: 2, userInfo: [NSLocalizedDescriptionKey: "Local memory database could not be opened."]) }
+   try memoryStore.save(memoryDraft)
+   memoryDraft = ""
+   loadMemories()
+   status = "Saved to this Mac’s local SQLite memory."
+  } catch { status = error.localizedDescription }
+ }
  func readScreen() {
   status = "Reading the visible screen…"
   screen.readVisibleScreen { [weak self] result in
