@@ -51,6 +51,7 @@ import Foundation
  @Published var audioLevel: Float = 0
  @Published var conversation: [String] = []
  private let gemini = GeminiLiveSession()
+ let localModels = LocalModelController()
  private var mcpServer: LocalMCPServer?
  @Published var mcpRunning = false
  @Published var mcpToken = KeychainStore.get("mcp.bearer.token") ?? ""
@@ -235,6 +236,7 @@ import Foundation
   isSpeaking = false
   audioLevel = 0
   stopMCP()
+  localModels.stop()
   status = "Stop all completed: voice, pending approval and local MCP listener are stopped. No pending action was executed."
  }
  func startMCP() {
@@ -335,7 +337,29 @@ import Foundation
   let value = command.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !value.isEmpty else { return }
   if geminiConnected { appendConversation("You: " + value); gemini.sendText(value); command = "" }
-  else { submitCommand() }
+  else if localModels.isRunning && !isDesktopCommand(value) {
+   command = ""
+   sendToLocalModel(value)
+  } else { submitCommand() }
+ }
+ private func isDesktopCommand(_ value: String) -> Bool {
+  let lower = value.lowercased()
+  return ["open ", "click ", "type ", "press ", "set ", "create folder ", "copy ", "move ", "trash ", "list ", "read file ", "open path ", "screen", "read screen", "tree", "inspect "].contains { lower.hasPrefix($0) }
+ }
+ private func sendToLocalModel(_ prompt: String) {
+  appendConversation("You: " + prompt)
+  status = "Thinking locally on this Mac…"
+  Task {
+   do {
+    let reply = try await localModels.answer(prompt)
+    appendConversation("Jarvis (local): " + reply)
+    status = "Local model replied. Your prompt and response stayed on this Mac."
+    voiceOutput.speak(reply)
+   } catch {
+    status = "Local model error: " + error.localizedDescription
+    appendConversation("Jarvis (local error): " + error.localizedDescription)
+   }
+  }
  }
  func appendConversation(_ line: String) {
   conversation.append(line)
