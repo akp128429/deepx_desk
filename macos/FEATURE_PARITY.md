@@ -23,6 +23,18 @@ This document distinguishes existing implementation from work that must be compl
 
 These items still require physical testing on the user's Monterey MacBook Air. CI launch success is not equivalent to target-device validation.
 
+## Local model integration (new implementation; release validation pending)
+
+- [x] Add a selectable local GGUF catalog: Qwen 3 0.6B, Meta Llama 3.2 1B Instruct and Gemma 3 1B IT, all Q4_K_M.
+- [x] Add on-demand model download to the user's Application Support directory; do not bundle multi-hundred-MB model weights in the DMG.
+- [x] Add an Intel x86_64 CPU-only llama.cpp server build and app-bundle resource packaging step.
+- [x] Add dashboard controls to select, download, start and stop local inference.
+- [x] Route ordinary chat to the active local model when Gemini Live is disconnected; preserve the native approval-gated desktop command path.
+- [x] Provide recent local SQLite memory context and on-demand Vision OCR text to local chat.
+- [ ] Verify model downloads, llama-server startup and real inference for all three models on Monterey 12.7.6 / Intel HD 6000 / 8 GB RAM.
+- [ ] Add local model streaming tokens, download progress/cancel, model deletion and memory-aware auto-unload.
+- [ ] Add local tool/function calling and raw-image vision; current local integration is text inference plus OCR-extracted text, not Gemini Live duplex voice or full vision.
+
 ## Required completion work
 
 ### A. Companion and interaction experience
