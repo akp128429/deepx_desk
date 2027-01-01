@@ -8,7 +8,9 @@ This document distinguishes existing implementation from work that must be compl
 
 - [x] Native SwiftUI application shell and menu-bar entry.
 - [x] Floating companion panel.
-- [x] Six companion identities and bundled WebP thumbnail assets.\n- [x] Initial native SceneKit procedural 3D renderer for the selected companion, with low-poly geometry, 30 FPS cap, idle/listening/thinking/speaking/wave motion, eye blinking and basic mouth opening while speaking.\n- [ ] Original source-mesh parity, production skeletal skinning/rigs, phoneme/viseme lip-sync, facial blendshape expressions and animation retargeting remain unfinished.
+- [x] Six companion identities and bundled WebP thumbnail assets.
+- [x] Initial native SceneKit procedural 3D renderer for the selected companion, with low-poly geometry, 30 FPS cap, idle/listening/thinking/speaking/wave motion, eye blinking and basic mouth opening while speaking.
+- [ ] Original source-mesh parity, production skeletal skinning/rigs, phoneme/viseme lip-sync, facial blendshape expressions and animation retargeting remain unfinished.
 - [x] Gemini Live WebSocket session, microphone capture, PCM audio playback, text/audio transcription hooks, function calling and Keychain API-key storage.
 - [x] On-demand screen capture and Vision OCR.
 - [x] Accessibility tree inspection, focused-element inspection, AXPress and AXValue operations.
@@ -22,8 +24,9 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 ## Required completion work
 
 ### A. Companion and interaction experience
-- [ ] Obtain/locate licensed original 3D source meshes and rigged animation files; do not claim 3D parity until real meshes render.
-- [ ] Add a native Metal/SceneKit-compatible 3D renderer that works on Intel HD 6000; provide a low-memory fallback.
+- [ ] Obtain/locate licensed original 3D source meshes and rigged animation files; current renderer is procedural geometry, not the original companion models.
+- [x] Add a native SceneKit renderer with a low-poly procedural fallback, 30 FPS target and reduced antialiasing for Intel integrated graphics.
+- [ ] Add production skeletal skinning/rigs, phoneme/viseme-driven lip-sync, facial blendshape expressions and animation retargeting.
 - [ ] Map idle, listening, thinking, speaking, interrupted, error and approval-needed states to real animation transitions.
 - [ ] Add companion selection persistence, size/position controls, hide/show, click-through toggle and multi-display positioning.
 - [ ] Add optional launch-at-login with explicit opt-in and a clear disable control.
