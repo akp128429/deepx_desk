@@ -98,7 +98,7 @@ final class LocalMCPServer {
         case "ping":
             result = [:]
         case "tools/list":
-            result = ["tools": [
+            let tools: [[String: Any]] = [
                 ["name":"get_status","description":"Read assistant status.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"read_screen","description":"Capture and OCR the visible Mac screen on request.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"list_directory","description":"List a local directory, skipping hidden files.","inputSchema":["type":"object","properties":["path":["type":"string"]],"required":["path"]]],
@@ -117,7 +117,8 @@ final class LocalMCPServer {
                 ["name":"prepare_scroll","description":"Prepare vertical scrolling. User must approve in DeepX Jarvis.","inputSchema":["type":"object","properties":["delta_y":["type":"integer"]],"required":["delta_y"]]],
                 ["name":"prepare_key","description":"Prepare a supported key press or safe command shortcut. User must approve in DeepX Jarvis.","inputSchema":["type":"object","properties":["key":["type":"string"]],"required":["key"]]],
                 ["name":"prepare_type_text","description":"Prepare text entry. User must approve in DeepX Jarvis.","inputSchema":["type":"object","properties":["text":["type":"string"]],"required":["text"]]]
-            ]]
+            ]
+            result = ["tools": tools]
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let args = params["arguments"] as? [String: Any] ?? [:]
