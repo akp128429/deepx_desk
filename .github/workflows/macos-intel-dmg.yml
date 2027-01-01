@@ -11,7 +11,7 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "12.3"
     steps:
       - uses: actions/checkout@v4
-      - name: Record source revision
+      - name: Record exact source revision
         run: git rev-parse HEAD
       - name: Verify Intel runner
         run: |
