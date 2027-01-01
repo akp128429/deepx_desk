@@ -7,6 +7,7 @@ final class GeminiLiveSession: NSObject {
     private var session: URLSession?
     private var socket: URLSessionWebSocketTask?
     private var audioEngine: AVAudioEngine?
+    private var outputEngine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
     private var outputFormat: AVAudioFormat?
     private var connected = false
@@ -55,7 +56,8 @@ final class GeminiLiveSession: NSObject {
                 ],
                 "inputAudioTranscription": [:],
                 "outputAudioTranscription": [:],
-                "sessionResumption": [:]
+                "contextWindowCompression": ["slidingWindow": [:]],
+                "sessionResumption": KeychainStore.get("gemini.session.handle").map { ["handle": $0] } ?? [:]
             ]
         ]
         sendJSON(setup)
@@ -76,8 +78,11 @@ final class GeminiLiveSession: NSObject {
         audioEngine?.stop()
         audioEngine?.inputNode.removeTap(onBus: 0)
         audioEngine = nil
+        outputEngine?.stop()
+        outputEngine = nil
         player?.stop()
         player = nil
+        outputFormat = nil
         socket?.cancel(with: .normalClosure, reason: nil)
         socket = nil
         session?.invalidateAndCancel()
@@ -124,6 +129,7 @@ final class GeminiLiveSession: NSObject {
             onStatus("Gemini Live error: \(error["message"] as? String ?? "Unknown API error")")
             return
         }
+        if let handle = (root["sessionResumptionUpdate"] as? [String: Any])?["newHandle"] as? String, !handle.isEmpty { KeychainStore.set(handle, for: "gemini.session.handle") }
         guard let content = root["serverContent"] as? [String: Any] else { return }
         if let input = content["inputTranscription"] as? [String: Any],
            let text = input["text"] as? String, !text.isEmpty {
@@ -217,6 +223,7 @@ final class GeminiLiveSession: NSObject {
             engine.attach(node)
             engine.connect(node, to: engine.mainMixerNode, format: format)
             do { try engine.start(); node.play() } catch { onStatus("Audio playback failed: \(error.localizedDescription)"); return }
+            outputEngine = engine
             player = node
             outputFormat = format
         }
