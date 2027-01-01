@@ -3,6 +3,8 @@ import AppKit
 
 struct ContentView: View {
  @EnvironmentObject private var model: AssistantModel
+ @State private var confirmDeleteMemories = false
+ @State private var confirmClearChats = false
  var body: some View {
   VStack(spacing: 0) {
    HStack(spacing: 12) {
@@ -79,6 +81,23 @@ struct ContentView: View {
        Button("Refresh") { model.loadMemories() }
       }
       ForEach(Array(model.memories.prefix(5).enumerated()), id: \.offset) { _, item in Text("• \(item)").font(.caption).foregroundColor(.secondary) }
+      HStack {
+       Button("Export local data") { model.exportLocalData() }
+       Button("Clear chat history", role: .destructive) { confirmClearChats = true }
+       Button("Delete all memories", role: .destructive) { confirmDeleteMemories = true }
+      }
+     }
+     .confirmationDialog("Delete every locally saved memory?", isPresented: $confirmDeleteMemories, titleVisibility: .visible) {
+      Button("Delete all memories", role: .destructive) { model.deleteAllMemories() }
+      Button("Cancel", role: .cancel) {}
+     } message: {
+      Text("This permanently deletes local memory records from this Mac. Export first if you need a copy.")
+     }
+     .confirmationDialog("Clear all local chat history?", isPresented: $confirmClearChats, titleVisibility: .visible) {
+      Button("Clear chat history", role: .destructive) { model.clearConversationHistory() }
+      Button("Cancel", role: .cancel) {}
+     } message: {
+      Text("This deletes the locally stored conversation history. It does not delete Google-side session data.")
      }
      if !model.screenText.isEmpty {
       Divider()
