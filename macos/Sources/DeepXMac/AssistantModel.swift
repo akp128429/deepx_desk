@@ -24,6 +24,7 @@ import Foundation
  private let screen = ScreenUnderstanding()
  private let apps = MacAppController()
  private let desktop = MacDesktopController()
+ private let accessibility = MacAccessibilityController()
  private let voiceInput = VoiceInputController()
  private let voiceOutput = VoiceOutputController()
 
@@ -78,6 +79,13 @@ import Foundation
   case "get_status": return status
   case "read_screen": readScreen(); return "Screen capture requested. OCR result will appear in the DeepX Jarvis window."
   case "inspect_focus": return desktop.focusedElementSummary()
+  case "inspect_accessibility_tree": return accessibility.treeSummary()
+  case "prepare_press_element":
+   guard let target = args["target"] as? String, !target.isEmpty else { return "ERROR: target is required." }
+   pendingAction = PendingAction(detail: "MCP request: press accessibility element “" + target + "”", axTarget: target, axAction: "press"); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+  case "prepare_set_value":
+   guard let target = args["target"] as? String, let value = args["value"] as? String, !target.isEmpty, value.count <= 2000 else { return "ERROR: target and value (max 2,000 characters) are required." }
+   pendingAction = PendingAction(detail: "MCP request: set “" + target + "” to “" + value.prefix(100) + "”", axTarget: target, axAction: "set", textToType: value); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
   case "prepare_open_app":
    guard let app = args["name"] as? String, !app.isEmpty else { return "ERROR: name is required." }
    pendingAction = PendingAction(detail: "MCP request: open " + app, appName: app); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
@@ -138,7 +146,7 @@ import Foundation
   } else if value.lowercased() == "inspect focus" {
    status = desktop.focusedElementSummary()
   } else if ["screen", "read screen", "read my screen"].contains(value.lowercased()) { readScreen() }
-  else { status = "Supported now: voice transcription, screen OCR, inspect focus, open app, click X Y, and type text. Desktop actions wait for approval."; history.insert(value, at: 0) }
+  else { status = "Supported now: Gemini Live voice, screen OCR, accessibility tree, inspect focus, open app, click, type, press and set value. Desktop actions wait for approval."; history.insert(value, at: 0) }
   command = ""
  }
  func approvePendingAction() {
@@ -152,7 +160,7 @@ import Foundation
   do {
    if let appName = action.appName { try apps.open(appName) }
    else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
-   else if let text = action.textToType { try desktop.typeText(text) }
+   else if let target = action.axTarget, action.axAction == "press" { try accessibility.press(target) }\n   else if let target = action.axTarget, action.axAction == "set", let value = action.textToType { try accessibility.setValue(target: target, value: value) }\n   else if let text = action.textToType { try desktop.typeText(text) }
    else { throw NSError(domain: "DeepXAction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown action."]) }
    status = "Approved and executed: \(action.detail)"
    history.insert("APPROVED · \(action.detail)", at: 0)
@@ -174,5 +182,5 @@ struct PendingAction: Identifiable {
  let createdAt = Date()
  var appName: String? = nil
  var clickPoint: CGPoint? = nil
- var textToType: String? = nil
+ var textToType: String? = nil\n var axTarget: String? = nil\n var axAction: String? = nil
 }
