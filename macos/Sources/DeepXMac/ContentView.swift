@@ -38,6 +38,12 @@ struct ContentView: View {
     Divider()
     VStack(alignment: .leading) { Text("Visible screen text").font(.headline); ScrollView { Text(model.screenText).font(.system(.caption, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }.frame(maxHeight: 130) }.padding(16)
    }
+   Divider()
+   VStack(alignment: .leading, spacing: 8) {
+    Text("Local memory").font(.headline)
+    HStack { TextField("Save a fact on this Mac (manual only)", text: $model.memoryDraft); Button("Save") { model.saveMemory() }.disabled(model.memoryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty); Button("Refresh") { model.loadMemories() } }
+    ForEach(Array(model.memories.prefix(5).enumerated()), id: \\.offset) { _, item in Text("• \\(item)").font(.caption).foregroundColor(.secondary) }
+   }.padding(.horizontal, 22).padding(.vertical, 10)
   }.background(Color(nsColor: .windowBackgroundColor))
  }
 }
