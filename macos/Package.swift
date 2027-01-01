@@ -1,0 +1,3 @@
+// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(name: "DeepXMac", platforms: [.macOS(.v12)], products: [.executable(name: "DeepXMac", targets: ["DeepXMac"])], targets: [.executableTarget(name: "DeepXMac", path: "Sources/DeepXMac", linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("ApplicationServices"), .linkedFramework("Vision")])])
