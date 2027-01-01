@@ -265,6 +265,17 @@ import Foundation
   case "prepare_click":
    guard let x = args["x"] as? Double, let y = args["y"] as? Double, x >= 0, y >= 0, x < 20000, y < 20000 else { return "ERROR: valid x and y coordinates are required." }
    pendingAction = PendingAction(detail: "MCP request: click (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y)); return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+
+  case "prepare_right_click", "prepare_double_click":
+   guard let x = args["x"] as? Double, let y = args["y"] as? Double, x >= 0, y >= 0, x < 20000, y < 20000 else { return "ERROR: valid x and y coordinates are required." }
+   let isRight = name == "prepare_right_click"
+   pendingAction = PendingAction(detail: "MCP request: \(isRight ? "right-click" : "double-click") (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y), mouseButton: isRight ? "right" : "left", clickCount: isRight ? 1 : 2)
+   return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+  case "prepare_drag":
+   guard let x1 = args["x1"] as? Double, let y1 = args["y1"] as? Double, let x2 = args["x2"] as? Double, let y2 = args["y2"] as? Double, [x1,y1,x2,y2].allSatisfy({ $0 >= 0 && $0 < 20000 }) else { return "ERROR: valid start/end coordinates are required." }
+   pendingAction = PendingAction(detail: "MCP request: drag (\(Int(x1)), \(Int(y1))) to (\(Int(x2)), \(Int(y2)))", clickPoint: CGPoint(x: x1, y: y1), dragEndPoint: CGPoint(x: x2, y: y2))
+   return "Prepared. Approve this exact action in DeepX Jarvis before execution."
+
   case "prepare_scroll":
    guard let delta = (args["delta_y"] as? NSNumber)?.intValue, delta >= -5000, delta <= 5000, delta != 0 else { return "ERROR: delta_y must be between -5000 and 5000 and non-zero." }
    pendingAction = PendingAction(detail: "MCP request: vertical scroll \(delta)", scrollDelta: delta); return "Prepared. Approve this exact action in DeepX Jarvis."
