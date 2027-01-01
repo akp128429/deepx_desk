@@ -14,6 +14,7 @@ final class GeminiLiveSession: NSObject {
     private var stopped = false
     private var reconnectScheduled = false
     private var reconnectAttempts = 0
+    private var automaticReconnectInProgress = false
     private var savedAPIKey = ""
     private var savedModel = ""
     private var savedSystemPrompt = ""
@@ -27,6 +28,7 @@ final class GeminiLiveSession: NSObject {
                  onStatus: @escaping (String) -> Void,
                  onAudioActivity: @escaping (Bool) -> Void = { _ in },
                  onToolCall: @escaping (String, [String: Any], String?) -> Void = { _, _, _ in }) {
+        if !automaticReconnectInProgress { reconnectAttempts = 0 }
         disconnect()
         savedAPIKey = apiKey
         savedModel = model
@@ -145,6 +147,7 @@ final class GeminiLiveSession: NSObject {
         queue.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, !self.stopped, self.reconnectScheduled else { return }
             self.reconnectScheduled = false
+            self.automaticReconnectInProgress = true
             self.connect(
                 apiKey: self.savedAPIKey,
                 model: self.savedModel,
@@ -154,6 +157,7 @@ final class GeminiLiveSession: NSObject {
                 onAudioActivity: self.onAudioActivity,
                 onToolCall: self.onToolCall
             )
+            self.automaticReconnectInProgress = false
         }
     }
 
@@ -189,7 +193,6 @@ final class GeminiLiveSession: NSObject {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         if root["setupComplete"] != nil {
             connected = true
-            reconnectAttempts = 0
             reconnectScheduled = false
             onStatus("Gemini Live connected. Speak naturally or send a message.")
             startMicrophone()
