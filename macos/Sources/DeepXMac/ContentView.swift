@@ -40,7 +40,7 @@ struct ContentView: View {
         Divider()
         Text("Approval required").font(.headline).foregroundColor(.orange)
         Text(pending.detail).textSelection(.enabled)
-        HStack { Button("Reject") { model.rejectPendingAction() }; Button("Approve & execute") { model.approvePendingAction() }.buttonStyle(.borderedProminent) }
+        HStack { Button("Cancel action") { model.cancelPendingAction() }; Button("Reject") { model.rejectPendingAction() }; Button("Approve & execute") { model.approvePendingAction() }.buttonStyle(.borderedProminent) }
        }
       }.frame(width: 390, alignment: .leading)
      }
