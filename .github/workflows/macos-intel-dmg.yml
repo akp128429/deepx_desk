@@ -20,6 +20,11 @@ jobs:
         run: |
           chmod +x scripts/build-dmg.sh
           scripts/build-dmg.sh
+      - name: Smoke test app bundle
+        working-directory: macos
+        run: |
+          chmod +x scripts/smoke-test.sh
+          scripts/smoke-test.sh "dist/DeepX Jarvis.app"
       - name: Verify architecture and artifact
         run: |
           file "macos/dist/DeepX Jarvis.app/Contents/MacOS/DeepXMac"
