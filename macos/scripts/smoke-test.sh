@@ -19,7 +19,7 @@ if [ "$WEBP_COUNT" -lt 60 ]; then
   echo "Expected at least 60 original companion WebP assets, found $WEBP_COUNT" >&2
   exit 1
 fi
-test -s "$APP/Contents/Resources/Companions/aura/aura_idle.webp"
+test -s "$APP/Contents/Resources/aura_idle.webp"
 codesign --verify --deep "$APP"
 # Exercise the actual GUI launch path on the macOS CI desktop session and catch immediate crashes.
 open -a "$APP"
