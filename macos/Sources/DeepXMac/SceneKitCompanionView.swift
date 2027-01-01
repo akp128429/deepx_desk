@@ -110,146 +110,179 @@ struct SceneKitCompanionView: NSViewRepresentable {
 }
 
 private enum CompanionSceneFactory {
-    static func material(_ color: NSColor) -> SCNMaterial {
+    static func material(_ color: NSColor, metallic: CGFloat = 0.08, emission: NSColor? = nil) -> SCNMaterial {
         let m = SCNMaterial()
         m.diffuse.contents = color
-        m.lightingModel = .lambert
-        m.isDoubleSided = true
+        m.metalness.contents = metallic
+        m.roughness.contents = 0.32
+        m.lightingModel = .physicallyBased
+        if let emission { m.emission.contents = emission }
         return m
     }
 
-    static func orb(_ name: String, radius: CGFloat, color: NSColor,
-                    scale: SCNVector3 = SCNVector3(1, 1, 1)) -> SCNNode {
-        let geometry = SCNSphere(radius: radius)
-        geometry.segmentCount = 14
-        geometry.firstMaterial = material(color)
-        let node = SCNNode(geometry: geometry)
-        node.name = name
-        node.scale = scale
-        return node
+    static func sphere(_ name: String, radius: CGFloat, color: NSColor,
+                       scale: SCNVector3 = SCNVector3(1, 1, 1), emission: NSColor? = nil) -> SCNNode {
+        let g = SCNSphere(radius: radius)
+        g.segmentCount = 20
+        g.firstMaterial = material(color, emission: emission)
+        let n = SCNNode(geometry: g); n.name = name; n.scale = scale
+        return n
+    }
+
+    static func roundedBox(_ name: String, size: SCNVector3, radius: CGFloat, color: NSColor) -> SCNNode {
+        let g = SCNBox(width: CGFloat(size.x), height: CGFloat(size.y), length: CGFloat(size.z), chamferRadius: radius)
+        g chamferSegmentCount = 5
+        g.firstMaterial = material(color, metallic: 0.18)
+        let n = SCNNode(geometry: g); n.name = name
+        return n
+    }
+
+    static func capsule(_ name: String, radius: CGFloat, height: CGFloat, color: NSColor) -> SCNNode {
+        let g = SCNCapsule(capRadius: radius, height: height)
+        g.radialSegmentCount = 12
+        g.firstMaterial = material(color)
+        let n = SCNNode(geometry: g); n.name = name
+        return n
     }
 
     static func makeScene(for id: String) -> SCNScene {
         let scene = SCNScene()
-        let root = SCNNode()
-        root.name = "characterRoot"
+        let root = SCNNode(); root.name = "characterRoot"
         scene.rootNode.addChildNode(root)
 
-        let palettes: [String: [NSColor]] = [
-            "aura": [.systemTeal, .systemBlue, .systemPink],
-            "winged_visor": [.systemIndigo, .systemPurple, .systemCyan],
-            "aero": [.systemCyan, .systemGray, .systemBlue],
-            "nova": [.systemPink, .systemPurple, .systemOrange],
-            "lumi": [.systemYellow, .systemTeal, .white],
-            "pulse": [.systemGreen, .systemBlue, .systemRed]
+        let cyan = NSColor(calibratedRed: 0.24, green: 0.91, blue: 1.0, alpha: 1)
+        let pearl = NSColor(calibratedRed: 0.88, green: 0.94, blue: 0.98, alpha: 1)
+        let navy = NSColor(calibratedRed: 0.018, green: 0.045, blue: 0.09, alpha: 1)
+        let palettes: [String: (NSColor, NSColor, NSColor)] = [
+            "aura": (NSColor(calibratedRed: 0.12, green: 0.72, blue: 0.86, alpha: 1), cyan, .systemBlue),
+            "winged_visor": (.systemIndigo, .systemPurple, cyan),
+            "aero": (.systemTeal, cyan, .systemBlue),
+            "nova": (.systemPurple, .systemPink, NSColor(calibratedRed: 1, green: 0.55, blue: 0.78, alpha: 1)),
+            "lumi": (.systemOrange, .systemYellow, .white),
+            "pulse": (.systemGreen, cyan, .systemMint)
         ]
-        let colors = palettes[id] ?? palettes["aura"]!
+        let p = palettes[id] ?? palettes["aura"]!
+        let shell = pearl
 
-        let torso = orb("torso", radius: 0.53, color: colors[0], scale: SCNVector3(0.78, 1.08, 0.50))
-        torso.position = SCNVector3(0, -0.66, 0)
-        root.addChildNode(torso)
-        let neck = orb("neck", radius: 0.20, color: colors[1], scale: SCNVector3(0.72, 1.0, 0.8))
-        neck.position = SCNVector3(0, 0.03, 0)
-        root.addChildNode(neck)
+        // Compact floating robot body, with rounded shell and a glowing chest core.
+        let body = sphere("torso", radius: 0.43, color: shell, scale: SCNVector3(0.88, 1.18, 0.62))
+        body.position = SCNVector3(0, -0.66, 0); root.addChildNode(body)
+        let chest = sphere("chestCore", radius: 0.105, color: p.1, scale: SCNVector3(1, 1, 0.35), emission: p.1)
+        chest.position = SCNVector3(0, -0.68, 0.39); root.addChildNode(chest)
+        let neck = sphere("neck", radius: 0.14, color: p.0, scale: SCNVector3(1, 0.8, 0.8))
+        neck.position = SCNVector3(0, -0.12, 0); root.addChildNode(neck)
 
-        // Head pivot, facial features and jaw form a small articulated rig.
-        let headPivot = SCNNode()
-        headPivot.name = "headPivot"
-        headPivot.position = SCNVector3(0, 0.58, 0)
-        root.addChildNode(headPivot)
-        let head = orb("head", radius: 0.66, color: NSColor(calibratedRed: 0.82, green: 0.73, blue: 0.68, alpha: 1),
-                       scale: SCNVector3(0.92, 1.0, 0.78))
-        head.position = SCNVector3(0, 0.14, 0)
-        headPivot.addChildNode(head)
-        let hair = orb("hair", radius: 0.68, color: colors[1], scale: SCNVector3(1.0, 0.43, 0.82))
-        hair.position = SCNVector3(0, 0.55, -0.02)
-        headPivot.addChildNode(hair)
+        // Oversized dark glass face visor; this is the common DeepX visual language.
+        let headPivot = SCNNode(); headPivot.name = "headPivot"
+        headPivot.position = SCNVector3(0, 0.42, 0); root.addChildNode(headPivot)
+        let head = roundedBox("head", size: SCNVector3(1.22, 0.92, 0.72), radius: 0.27, color: shell)
+        head.position = SCNVector3(0, 0.18, 0); headPivot.addChildNode(head)
+        let visor = roundedBox("visor", size: SCNVector3(1.04, 0.62, 0.12), radius: 0.20, color: navy)
+        visor.position = SCNVector3(0, 0.19, 0.365); headPivot.addChildNode(visor)
 
-        for x: Float in [-0.25, 0.25] {
-            let eye = orb(x < 0 ? "leftEye" : "rightEye", radius: 0.075, color: .black,
-                          scale: SCNVector3(1, 1.2, 0.5))
-            eye.position = SCNVector3(x, 0.20, 0.49)
-            headPivot.addChildNode(eye)
+        for x: Float in [-0.245, 0.245] {
+            let eye = sphere(x < 0 ? "leftEye" : "rightEye", radius: 0.105, color: cyan,
+                             scale: SCNVector3(0.82, 1.16, 0.42), emission: cyan)
+            eye.position = SCNVector3(x, 0.22, 0.445); headPivot.addChildNode(eye)
             let blink = SCNAction.sequence([
-                .wait(duration: x < 0 ? 2.8 : 3.35),
-                .customAction(duration: 0.075) { node, _ in node.scale.y = 0.12 },
-                .customAction(duration: 0.10) { node, _ in node.scale.y = 1.2 },
+                .wait(duration: x < 0 ? 2.7 : 3.05),
+                .scale(to: SCNVector3(0.82, 0.12, 0.42), duration: 0.075),
+                .scale(to: SCNVector3(0.82, 1.16, 0.42), duration: 0.10),
                 .wait(duration: 0.12)
             ])
             eye.runAction(.repeatForever(blink))
-            let glint = orb("eyeGlint", radius: 0.022, color: .white)
-            glint.position = SCNVector3(x - 0.018, 0.225, 0.535)
-            headPivot.addChildNode(glint)
         }
-
-        for x: Float in [-0.25, 0.25] {
-            let brow = orb(x < 0 ? "leftBrow" : "rightBrow", radius: 0.09, color: colors[1],
-                           scale: SCNVector3(1.65, 0.28, 0.38))
-            brow.position = SCNVector3(x, 0.36, 0.49)
-            headPivot.addChildNode(brow)
+        for x: Float in [-0.245, 0.245] {
+            let brow = sphere(x < 0 ? "leftBrow" : "rightBrow", radius: 0.06, color: p.1,
+                              scale: SCNVector3(1.5, 0.22, 0.3), emission: p.1)
+            brow.position = SCNVector3(x, 0.46, 0.445); headPivot.addChildNode(brow)
         }
-
-        let jaw = SCNNode()
-        jaw.name = "jaw"
-        jaw.position = SCNVector3(0, -0.06, 0.48)
+        let jaw = SCNNode(); jaw.name = "jaw"; jaw.position = SCNVector3(0, -0.10, 0.46)
         headPivot.addChildNode(jaw)
-        let mouth = orb("mouth", radius: 0.105,
-                        color: NSColor(calibratedRed: 0.32, green: 0.07, blue: 0.12, alpha: 1),
-                        scale: SCNVector3(1.55, 0.30, 0.35))
-        mouth.position = SCNVector3(0, -0.02, 0.04)
-        jaw.addChildNode(mouth)
+        let mouth = roundedBox("mouth", size: SCNVector3(0.22, 0.045, 0.025), radius: 0.02, color: p.1)
+        mouth.position = SCNVector3(0, 0, 0); jaw.addChildNode(mouth)
 
-        // Shoulder pivots allow arm motion around the shoulder instead of rotating in place.
+        // Short articulated arms and tiny floating feet.
         for side: Float in [-1, 1] {
             let shoulder = SCNNode()
             shoulder.name = side < 0 ? "leftShoulder" : "rightShoulder"
-            shoulder.position = SCNVector3(side * 0.55, -0.32, 0)
-            root.addChildNode(shoulder)
-            let arm = orb(side < 0 ? "leftArm" : "rightArm", radius: 0.32, color: colors[0],
-                          scale: SCNVector3(0.55, 1.65, 0.55))
-            arm.position = SCNVector3(0, -0.28, 0)
-            shoulder.addChildNode(arm)
-            let hand = orb(side < 0 ? "leftHand" : "rightHand", radius: 0.16, color: colors[2])
-            hand.position = SCNVector3(0, -0.56, 0)
-            shoulder.addChildNode(hand)
-            shoulder.eulerAngles.z = CGFloat(side * -0.25)
+            shoulder.position = SCNVector3(side * 0.53, -0.38, 0); root.addChildNode(shoulder)
+            let arm = capsule(side < 0 ? "leftArm" : "rightArm", radius: 0.105, height: 0.43, color: shell)
+            arm.position = SCNVector3(0, -0.20, 0); shoulder.addChildNode(arm)
+            let hand = sphere(side < 0 ? "leftHand" : "rightHand", radius: 0.12, color: p.0)
+            hand.position = SCNVector3(0, -0.43, 0.02); shoulder.addChildNode(hand)
+            shoulder.eulerAngles.z = CGFloat(side * -0.18)
+
+            let leg = capsule(side < 0 ? "leftLeg" : "rightLeg", radius: 0.095, height: 0.25, color: p.0)
+            leg.position = SCNVector3(side * 0.19, -1.17, 0.02); root.addChildNode(leg)
+            let foot = sphere(side < 0 ? "leftFoot" : "rightFoot", radius: 0.13, color: shell,
+                              scale: SCNVector3(1.25, 0.62, 1.0))
+            foot.position = SCNVector3(side * 0.19, -1.30, 0.06); root.addChildNode(foot)
         }
 
-        if id == "winged_visor" {
+        // Six silhouettes: each identity gets its own recognizable silhouette and signature ornament.
+        switch id {
+        case "winged_visor":
             for side: Float in [-1, 1] {
-                let wing = orb("wing", radius: 0.38, color: colors[2], scale: SCNVector3(0.35, 1.6, 0.18))
-                wing.position = SCNVector3(side * 0.72, 0.92, -0.12)
-                wing.eulerAngles.z = CGFloat(side * -0.55)
-                root.addChildNode(wing)
+                let wing = roundedBox("wing", size: SCNVector3(0.22, 0.76, 0.13), radius: 0.10, color: p.1)
+                wing.position = SCNVector3(side * 0.82, 0.86, -0.03)
+                wing.eulerAngles.z = CGFloat(side * -0.62); root.addChildNode(wing)
+                let tip = sphere("wingTip", radius: 0.12, color: p.2)
+                tip.position = SCNVector3(side * 1.02, 1.20, -0.02); root.addChildNode(tip)
             }
-            let visor = orb("visor", radius: 0.30, color: colors[2], scale: SCNVector3(2.0, 0.28, 0.35))
-            visor.position = SCNVector3(0, 0.20, 0.55)
-            headPivot.addChildNode(visor)
-        } else {
-            let crest = orb("crest", radius: 0.24, color: colors[2], scale: SCNVector3(0.42, 1.2, 0.45))
-            crest.position = SCNVector3(0, 0.84, 0)
-            headPivot.addChildNode(crest)
+        case "aero":
+            for side: Float in [-1, 1] {
+                let fin = sphere("aeroFin", radius: 0.36, color: p.1, scale: SCNVector3(0.32, 1.45, 0.18))
+                fin.position = SCNVector3(side * 0.78, 0.42, -0.05)
+                fin.eulerAngles.z = CGFloat(side * -0.48); root.addChildNode(fin)
+            }
+            let antenna = capsule("aeroAntenna", radius: 0.035, height: 0.30, color: p.2)
+            antenna.position = SCNVector3(0, 1.02, 0); root.addChildNode(antenna)
+        case "nova":
+            let halo = SCNTorus(ringRadius: 0.78, pipeRadius: 0.035)
+            halo.firstMaterial = material(p.1, metallic: 0.5, emission: p.1)
+            let ring = SCNNode(geometry: halo); ring.name = "novaHalo"
+            ring.position = SCNVector3(0, 0.57, -0.20); ring.eulerAngles.x = 0.25
+            root.addChildNode(ring)
+            let jewel = sphere("novaJewel", radius: 0.13, color: p.2, emission: p.2)
+            jewel.position = SCNVector3(0, 1.25, 0); root.addChildNode(jewel)
+        case "lumi":
+            for side: Float in [-1, 1] {
+                let ear = sphere("lumiEar", radius: 0.24, color: p.1, scale: SCNVector3(0.55, 1.5, 0.35))
+                ear.position = SCNVector3(side * 0.73, 0.62, 0); root.addChildNode(ear)
+                let inner = sphere("lumiEarGlow", radius: 0.08, color: p.2, emission: p.2)
+                inner.position = SCNVector3(side * 0.75, 0.64, 0.12); root.addChildNode(inner)
+            }
+            let star = sphere("lumiStar", radius: 0.12, color: p.2, emission: p.2)
+            star.position = SCNVector3(0, 1.18, 0); root.addChildNode(star)
+        case "pulse":
+            let antenna = capsule("pulseAntenna", radius: 0.035, height: 0.28, color: p.1)
+            antenna.position = SCNVector3(0, 1.02, 0); root.addChildNode(antenna)
+            let beacon = sphere("pulseBeacon", radius: 0.12, color: p.2, emission: p.2)
+            beacon.position = SCNVector3(0, 1.18, 0); root.addChildNode(beacon)
+            let chestRing = SCNTorus(ringRadius: 0.19, pipeRadius: 0.025)
+            chestRing.firstMaterial = material(p.1, emission: p.1)
+            let ringNode = SCNNode(geometry: chestRing); ringNode.position = SCNVector3(0, -0.68, 0.39)
+            root.addChildNode(ringNode)
+        default: // AURA: the central flagship companion, with paired side sensors.
+            for side: Float in [-1, 1] {
+                let sensor = capsule("auraSensor", radius: 0.055, height: 0.34, color: p.1)
+                sensor.position = SCNVector3(side * 0.66, 0.20, 0)
+                sensor.eulerAngles.z = CGFloat(side * -0.28); headPivot.addChildNode(sensor)
+                let tip = sphere("auraSensorTip", radius: 0.075, color: p.2, emission: p.2)
+                tip.position = SCNVector3(side * 0.70, 0.40, 0); headPivot.addChildNode(tip)
+            }
         }
 
         let cameraNode = SCNNode()
-        let camera = SCNCamera()
-        camera.fieldOfView = 42
-        cameraNode.camera = camera
-        cameraNode.position = SCNVector3(0, 0.20, 5.0)
+        let camera = SCNCamera(); camera.fieldOfView = 42
+        cameraNode.camera = camera; cameraNode.position = SCNVector3(0, 0.02, 5.1)
         scene.rootNode.addChildNode(cameraNode)
-        let keyNode = SCNNode()
-        let key = SCNLight()
-        key.type = .omni
-        key.intensity = 550
-        keyNode.light = key
-        keyNode.position = SCNVector3(-2, 3, 4)
-        scene.rootNode.addChildNode(keyNode)
-        let ambientNode = SCNNode()
-        let ambient = SCNLight()
-        ambient.type = .ambient
-        ambient.intensity = 250
-        ambientNode.light = ambient
-        scene.rootNode.addChildNode(ambientNode)
+        let keyNode = SCNNode(); let key = SCNLight()
+        key.type = .omni; key.intensity = 650
+        keyNode.light = key; keyNode.position = SCNVector3(-2, 3, 4); scene.rootNode.addChildNode(keyNode)
+        let fillNode = SCNNode(); let fill = SCNLight()
+        fill.type = .ambient; fill.intensity = 280; fillNode.light = fill; scene.rootNode.addChildNode(fillNode)
         scene.background.contents = NSColor.clear
         return scene
     }
