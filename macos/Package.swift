@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "DeepXMac",
-    platforms: [.macOS(.v12)],
+    platforms: [.macOS("12.3")],
     products: [.executable(name: "DeepXMac", targets: ["DeepXMac"])],
     targets: [
         .executableTarget(
