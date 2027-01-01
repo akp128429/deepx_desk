@@ -144,7 +144,7 @@ struct ContentView: View {
        Button("Rotate token") { model.rotateMCPToken() }.disabled(!model.mcpRunning)
        Button("Revoke token", role: .destructive) { model.revokeMCPToken() }.disabled(model.mcpToken.isEmpty && !model.mcpRunning)
       }
-      Text("MCP tools can read status/screen/focused control and prepare app, click or typing actions. Every desktop action still waits for your approval here.").font(.caption).foregroundColor(.secondary)
+      Text("MCP tools can read status/screen/focused control and prepare app, click or typing actions. Actions follow your remembered approval policy; sensitive actions still require fresh approval here.").font(.caption).foregroundColor(.secondary)
      }
      Divider()
      VStack(alignment: .leading, spacing: 8) {
