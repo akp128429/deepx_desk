@@ -102,6 +102,9 @@ final class LocalMCPServer {
                 ["name":"get_status","description":"Read assistant status.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"read_screen","description":"Capture and OCR the visible Mac screen on request.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"inspect_focus","description":"Read the focused macOS accessibility element.","inputSchema":["type":"object","properties":[:]]],
+                ["name":"inspect_accessibility_tree","description":"Read a bounded accessibility tree for the frontmost Mac application.","inputSchema":["type":"object","properties":[:]]],
+                ["name":"prepare_press_element","description":"Prepare pressing a frontmost app accessibility element by exact label. Requires user approval.","inputSchema":["type":"object","properties":["target":["type":"string"]],"required":["target"]]],
+                ["name":"prepare_set_value","description":"Prepare setting a frontmost app accessibility field by exact label. Requires user approval.","inputSchema":["type":"object","properties":["target":["type":"string"],"value":["type":"string"]],"required":["target","value"]]],
                 ["name":"prepare_open_app","description":"Prepare opening an installed Mac app. User must approve in DeepX Jarvis.","inputSchema":["type":"object","properties":["name":["type":"string"]],"required":["name"]]],
                 ["name":"prepare_click","description":"Prepare a mouse click. User must approve in DeepX Jarvis.","inputSchema":["type":"object","properties":["x":["type":"number"],"y":["type":"number"]],"required":["x","y"]]],
                 ["name":"prepare_type_text","description":"Prepare text entry. User must approve in DeepX Jarvis.","inputSchema":["type":"object","properties":["text":["type":"string"]],"required":["text"]]]
