@@ -30,7 +30,7 @@ struct ContentView: View {
        TextField("Ask Jarvis · open Safari · press Send · tree · open path ~/Downloads", text: $model.command).textFieldStyle(.roundedBorder).onSubmit { model.sendToGemini() }
        HStack {
         Button("Send") { model.sendToGemini() }.buttonStyle(.borderedProminent)
-        Button(model.isListening ? "Listening…" : "Dictate") { model.startListening() }.disabled(model.isListening)
+        Button(model.isListening ? "Listening…" : "Dictate") { model.startListening() }.disabled(model.isListening || model.geminiConnected)
         Button("Stop dictation") { model.stopListening() }.disabled(!model.isListening)
         Button("Speak status") { model.speakStatus() }
        }
