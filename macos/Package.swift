@@ -16,7 +16,8 @@ let package = Package(
                 .linkedFramework("Vision"),
                 .linkedFramework("ImageIO"),
                 .linkedFramework("AVFoundation"),
-                .linkedFramework("Speech")
+                .linkedFramework("Speech"),
+                .linkedLibrary("sqlite3")
             ]
         )
     ]
