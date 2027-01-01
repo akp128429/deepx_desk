@@ -4,14 +4,31 @@ import CoreGraphics
 import Foundation
 
 final class MacDesktopController {
-    func click(x: Double, y: Double) throws {
+    func click(x: Double, y: Double, button: CGMouseButton = .left, clickCount: Int = 1) throws {
         guard AXIsProcessTrusted() else { throw permissionError() }
+        guard clickCount == 1 || clickCount == 2 else { throw NSError(domain: "DeepXDesktop", code: 9, userInfo: [NSLocalizedDescriptionKey: "Only single and double clicks are supported."]) }
         let point = CGPoint(x: x, y: y)
-        guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
-              let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else {
+        let downType: CGEventType = button == .right ? .rightMouseDown : .leftMouseDown
+        let upType: CGEventType = button == .right ? .rightMouseUp : .leftMouseUp
+        guard let down = CGEvent(mouseEventSource: nil, mouseType: downType, mouseCursorPosition: point, mouseButton: button),
+              let up = CGEvent(mouseEventSource: nil, mouseType: upType, mouseCursorPosition: point, mouseButton: button) else {
             throw NSError(domain: "DeepXDesktop", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not create mouse events."])
         }
+        down.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
+        up.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
         down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+    }
+
+    func drag(from start: CGPoint, to end: CGPoint) throws {
+        guard AXIsProcessTrusted() else { throw permissionError() }
+        guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left),
+              let moved = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: end, mouseButton: .left),
+              let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left) else {
+            throw NSError(domain: "DeepXDesktop", code: 10, userInfo: [NSLocalizedDescriptionKey: "Could not create drag events."])
+        }
+        down.post(tap: .cghidEventTap)
+        moved.post(tap: .cghidEventTap)
         up.post(tap: .cghidEventTap)
     }
 
@@ -78,7 +95,7 @@ final class MacDesktopController {
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let element = focused else { return "No focused accessibility element was found." }
-        let ax = element as! AXUIElement
+        guard let ax = element as? AXUIElement else { return "Focused accessibility element has an unsupported type." }
         let role = attribute(kAXRoleAttribute, from: ax) ?? "Unknown control"
         let title = attribute(kAXTitleAttribute, from: ax) ?? ""
         let value = attribute(kAXValueAttribute, from: ax) ?? ""
