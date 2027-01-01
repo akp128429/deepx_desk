@@ -198,6 +198,11 @@ final class GeminiLiveSession: NSObject {
             startMicrophone()
             return
         }
+        if let goAway = root["goAway"] as? [String: Any] {
+            let remaining = goAway["timeLeft"] as? String ?? "unknown"
+            scheduleReconnect(reason: "Gemini server requested session rotation (GoAway; time left: \(remaining)).")
+            return
+        }
         if let error = root["error"] as? [String: Any] {
             let message = error["message"] as? String ?? "Unknown API error"
             onStatus("Gemini Live error: \(message)")
