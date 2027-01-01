@@ -39,7 +39,7 @@ import Foundation
   accessibilityGranted = AXIsProcessTrusted()
   screenRecordingGranted = CGPreflightScreenCaptureAccess()
   microphoneGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-  status = "Permissions — Accessibility: \(accessibilityGranted ? "enabled" : "required"), Screen Recording: \(screenRecordingGranted ? "enabled" : "required"), Microphone: \(microphoneGranted ? "enabled" : "required")."
+  status = "Permissions — Accessibility: " + (accessibilityGranted ? "enabled" : "required") + ", Screen Recording: " + (screenRecordingGranted ? "enabled" : "required") + ", Microphone: " + (microphoneGranted ? "enabled" : "required") + "."
  }
  func requestPermissions() {
   let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
