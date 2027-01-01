@@ -337,7 +337,7 @@ import Foundation
   if !startupBackupAttempted {
    startupBackupAttempted = true
    if let backup = try? memoryStore?.createRotatingBackup(keep: 5) {
-    status = "Automatic local database backup refreshed: " + (backup?.lastPathComponent ?? "completed")
+    status = "Automatic local database backup refreshed: " + backup.lastPathComponent
    }
   }
  }
