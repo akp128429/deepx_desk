@@ -14,6 +14,7 @@ final class GeminiLiveSession: NSObject {
     private var stopped = false
     private var reconnectScheduled = false
     private var reconnectAttempts = 0
+    private var connectionGeneration = 0
     private var automaticReconnectInProgress = false
     private var savedAPIKey = ""
     private var savedModel = ""
@@ -193,6 +194,13 @@ final class GeminiLiveSession: NSObject {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         if root["setupComplete"] != nil {
             connected = true
+            connectionGeneration += 1
+            let generation = connectionGeneration
+            queue.asyncAfter(deadline: .now() + 30) { [weak self] in
+                guard let self, self.connected, self.connectionGeneration == generation else { return }
+                self.reconnectAttempts = 0
+                self.onStatus("Gemini Live connection stable. Automatic reconnect budget reset.")
+            }
             reconnectScheduled = false
             onStatus("Gemini Live connected. Speak naturally or send a message.")
             startMicrophone()
