@@ -80,6 +80,52 @@ final class LocalMemoryStore {
         return rows.reversed()
     }
 
+
+    func searchMemories(_ query: String, limit: Int = 12) -> [String] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return recent(limit: limit) }
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT body FROM memories WHERE body LIKE ? ORDER BY id DESC LIMIT ?", -1, &statement, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(statement) }
+        let pattern = "%" + q + "%"
+        sqlite3_bind_text(statement, 1, pattern, -1, transient)
+        sqlite3_bind_int(statement, 2, Int32(max(1, min(limit, 50))))
+        var rows: [String] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let value = sqlite3_column_text(statement, 0) { rows.append(String(cString: value)) }
+        }
+        return rows
+    }
+
+    func searchChat(_ query: String, limit: Int = 12) -> [String] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return [] }
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT line FROM chat_history WHERE line LIKE ? ORDER BY id DESC LIMIT ?", -1, &statement, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(statement) }
+        let pattern = "%" + q + "%"
+        sqlite3_bind_text(statement, 1, pattern, -1, transient)
+        sqlite3_bind_int(statement, 2, Int32(max(1, min(limit, 50))))
+        var rows: [String] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let value = sqlite3_column_text(statement, 0) { rows.append(String(cString: value)) }
+        }
+        return rows
+    }
+
+    func deleteExactMemory(_ raw: String) throws {
+        let body = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { throw failure("Exact memory text is required.") }
+        lock.lock(); defer { lock.unlock() }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "DELETE FROM memories WHERE body = ?", -1, &statement, nil) == SQLITE_OK else { throw failure("Could not prepare memory deletion.") }
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_text(statement, 1, body, -1, transient)
+        guard sqlite3_step(statement) == SQLITE_DONE, sqlite3_changes(db) > 0 else { throw failure("No exact matching memory was found.") }
+    }
+
     private func execute(_ sql: String) throws {
         var error: UnsafeMutablePointer<Int8>?
         guard sqlite3_exec(db, sql, nil, nil, &error) == SQLITE_OK else {
