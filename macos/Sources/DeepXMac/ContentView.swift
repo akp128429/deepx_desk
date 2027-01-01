@@ -10,6 +10,9 @@ struct ContentView: View {
  @State private var confirmUndo = false
  @State private var memoryPendingDelete = ""
  @State private var confirmDeleteOneMemory = false
+ @State private var newSkillName = ""
+ @State private var newSkillInstructions = ""
+ @State private var skillTask = ""
  var body: some View {
   VStack(spacing: 0) {
    HStack(spacing: 12) {
@@ -30,7 +33,8 @@ struct ContentView: View {
        Label("Microphone: " + (model.microphoneGranted ? "enabled" : "required"), systemImage: "mic").font(.caption)
        HStack { Button("Request permissions") { model.requestPermissions() }; Button("Check permissions") { model.refreshPermissions() } }
        Toggle("Remember approval for routine navigation", isOn: $model.trustRoutineActions).toggleStyle(.switch)
-       Text("When enabled, opening apps, scrolling and safe navigation keys run without repeat prompts. Typing, clicks, file changes, memory deletion and external submissions still require approval. You can turn this off anytime.").font(.caption2).foregroundColor(.secondary)
+       Text("When enabled, app launch, browser navigation, opening files, scrolling and safe navigation keys run without repeat prompts. Other action types can be remembered individually after you approve them. Typing, clicks, Trash and memory deletion always require fresh approval.").font(.caption2).foregroundColor(.secondary)
+       Text("Voice approval works from Dictate mode or Gemini Live input transcription. Say approve, reject, or approve always while an action is waiting.").font(.caption2).foregroundColor(.secondary)
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
       }.frame(maxWidth: .infinity, alignment: .leading)
@@ -48,7 +52,16 @@ struct ContentView: View {
         Divider()
         Text("Approval required").font(.headline).foregroundColor(.orange)
         Text(pending.detail).textSelection(.enabled)
-        HStack { Button("Cancel action") { model.cancelPendingAction() }; Button("Reject") { model.rejectPendingAction() }; Button("Approve & execute") { model.approvePendingAction() }.buttonStyle(.borderedProminent) }
+        HStack {
+         Button("Cancel action") { model.cancelPendingAction() }
+         Button("Reject") { model.rejectPendingAction() }
+         Button("Approve once") { model.approvePendingAction() }.buttonStyle(.borderedProminent)
+         if model.canRememberPendingAction {
+          Button("Approve & remember this type") { model.approveAndRememberPendingAction() }
+         }
+        }
+        Text("Voice: say “approve” / “haan manzoor” once, or “approve always” to remember this eligible action type. Sensitive actions such as typing, clicks, Trash and memory deletion always need fresh approval.")
+         .font(.caption2).foregroundColor(.secondary)
        }
       }.frame(width: 390, alignment: .leading)
      }
@@ -90,6 +103,32 @@ struct ContentView: View {
       Text(model.localModels.status).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
       Text("When Gemini Live is disconnected, normal chat uses the running local model. Desktop-control commands still use the approval workflow. Local inference is CPU-only and may respond slowly on 8 GB Intel Macs.")
        .font(.caption2).foregroundColor(.secondary)
+     }
+     Divider()
+     VStack(alignment: .leading, spacing: 10) {
+      HStack { Text("Skills · Learn reusable workflows").font(.headline); Spacer(); Text("\(model.skills.count) saved").font(.caption2).foregroundColor(.secondary) }
+      Text("Create reusable instructions once, then run them with Gemini Live or a local Qwen/Llama/Gemma model. Skills are stored on this Mac; they do not retrain model weights or bypass action approvals.")
+       .font(.caption).foregroundColor(.secondary)
+      TextField("Skill name (e.g. Daily research summary)", text: $newSkillName).textFieldStyle(.roundedBorder)
+      Text("Skill instructions").font(.caption).foregroundColor(.secondary)
+      TextEditor(text: $newSkillInstructions).frame(minHeight: 75, maxHeight: 120).overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
+      HStack {
+       Button("Save skill") { model.saveSkill(name: newSkillName, instructions: newSkillInstructions); newSkillName = ""; newSkillInstructions = "" }
+        .disabled(newSkillName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || newSkillInstructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+       Button("Clear") { newSkillName = ""; newSkillInstructions = "" }
+      }
+      TextField("Task for selected skill (e.g. summarize this page)", text: $skillTask).textFieldStyle(.roundedBorder)
+      ForEach(model.skills) { skill in
+       HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 3) {
+         Text(skill.name).font(.subheadline.weight(.semibold))
+         Text(skill.instructions).font(.caption).foregroundColor(.secondary).lineLimit(2)
+        }
+        Spacer()
+        Button("Run") { model.runSkill(skill, task: skillTask) }.disabled(skillTask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        Button("Delete", role: .destructive) { model.deleteSkill(skill) }
+       }
+      }
      }
      Divider()
      VStack(alignment: .leading, spacing: 8) {
