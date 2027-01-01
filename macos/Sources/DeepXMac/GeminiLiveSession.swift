@@ -20,6 +20,7 @@ final class GeminiLiveSession: NSObject {
     private var savedModel = ""
     private var savedSystemPrompt = ""
     private var onText: (String) -> Void = { _ in }
+    private var onUserTranscript: (String) -> Void = { _ in }
     private var onStatus: (String) -> Void = { _ in }
     private var onAudioActivity: (Bool) -> Void = { _ in }
     private var onAudioLevel: (Float) -> Void = { _ in }
@@ -30,6 +31,7 @@ final class GeminiLiveSession: NSObject {
                  onStatus: @escaping (String) -> Void,
                  onAudioActivity: @escaping (Bool) -> Void = { _ in },
                  onAudioLevel: @escaping (Float) -> Void = { _ in },
+                 onUserTranscript: @escaping (String) -> Void = { _ in },
                  onToolCall: @escaping (String, [String: Any], String?) -> Void = { _, _, _ in }) {
         if !automaticReconnectInProgress { reconnectAttempts = 0 }
         disconnect()
@@ -40,6 +42,7 @@ final class GeminiLiveSession: NSObject {
         self.onStatus = onStatus
         self.onAudioActivity = onAudioActivity
         self.onAudioLevel = onAudioLevel
+        self.onUserTranscript = onUserTranscript
         self.onToolCall = onToolCall
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             onStatus("Gemini API key is required.")
@@ -167,6 +170,7 @@ final class GeminiLiveSession: NSObject {
                 onStatus: self.onStatus,
                 onAudioActivity: self.onAudioActivity,
                 onAudioLevel: self.onAudioLevel,
+                onUserTranscript: self.onUserTranscript,
                 onToolCall: self.onToolCall
             )
             self.automaticReconnectInProgress = false
@@ -246,6 +250,7 @@ final class GeminiLiveSession: NSObject {
         if let input = content["inputTranscription"] as? [String: Any],
            let text = input["text"] as? String, !text.isEmpty {
             onText("You: " + text)
+            onUserTranscript(text)
         }
         if let output = content["outputTranscription"] as? [String: Any],
            let text = output["text"] as? String, !text.isEmpty {
