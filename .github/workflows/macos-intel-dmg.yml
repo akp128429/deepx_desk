@@ -1,4 +1,7 @@
 name: macOS Intel DMG
+concurrency:
+  group: macos-intel-dmg-${{ github.ref }}
+  cancel-in-progress: true
 on:
   workflow_dispatch:
   push:
