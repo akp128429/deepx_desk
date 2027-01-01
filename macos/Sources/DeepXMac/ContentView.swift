@@ -35,6 +35,10 @@ struct ContentView: View {
        Toggle("Remember approval for routine navigation", isOn: $model.trustRoutineActions).toggleStyle(.switch)
        Text("When enabled, app launch, browser navigation, opening files, scrolling and safe navigation keys run without repeat prompts. Other action types can be remembered individually after you approve them. Typing, clicks, Trash and memory deletion always require fresh approval.").font(.caption2).foregroundColor(.secondary)
        Text("Voice approval works from Dictate mode or Gemini Live input transcription. Say approve, reject, or approve always while an action is waiting.").font(.caption2).foregroundColor(.secondary)
+       HStack {
+        Text("Remembered action types: \(model.rememberedActionCategories.count)").font(.caption2).foregroundColor(.secondary)
+        Button("Revoke remembered approvals", role: .destructive) { model.clearRememberedApprovals() }
+       }
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
       }.frame(maxWidth: .infinity, alignment: .leading)
