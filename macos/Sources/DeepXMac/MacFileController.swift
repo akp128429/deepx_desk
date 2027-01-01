@@ -2,6 +2,35 @@ import AppKit
 import Foundation
 
 final class MacFileController {
+
+    func listDirectory(_ rawPath: String) throws -> String {
+        let url = try validatedURL(rawPath)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw failure("Path is not an existing directory.")
+        }
+        let urls = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey], options: [.skipsHiddenFiles])
+        return urls.prefix(150).map { item in
+            let values = try? item.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+            let kind = values?.isDirectory == true ? "DIR " : "FILE"
+            let size = values?.fileSize.map { " · " + ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? ""
+            return kind + " " + item.lastPathComponent + size
+        }.joined(separator: "\n")
+    }
+
+    func readTextFile(_ rawPath: String) throws -> String {
+        let url = try validatedURL(rawPath)
+        let lower = url.path.lowercased()
+        let blocked = ["/.ssh/", "/.aws/", "/.gnupg/", "/.config/gcloud/", "/.env", "/id_rsa", "/id_ed25519", "/keychain", "/credentials"]
+        guard !blocked.contains(where: { lower.contains($0) }) else { throw failure("Reading credential and secret locations is blocked.") }
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true else { throw failure("Path is not a regular file.") }
+        guard (values.fileSize ?? 0) <= 1_000_000 else { throw failure("File is larger than the 1 MB text-read limit.") }
+        let data = try Data(contentsOf: url)
+        guard let text = String(data: data, encoding: .utf8) else { throw failure("File is not UTF-8 text.") }
+        return String(text.prefix(100_000))
+    }
+
     func openPath(_ rawPath: String) throws {
         let url = try validatedURL(rawPath)
         guard FileManager.default.fileExists(atPath: url.path) else { throw failure("The requested path does not exist.") }
