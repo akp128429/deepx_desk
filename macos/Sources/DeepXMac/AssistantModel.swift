@@ -186,6 +186,9 @@ import Foundation
   status = "MCP client configuration copied to clipboard."
  }
  private func handleMCP(_ name: String, _ args: [String: Any]) -> String {
+  if name.hasPrefix("prepare_") && pendingAction != nil {
+   return "ERROR: Another action is already awaiting approval. Approve or reject it before preparing another action."
+  }
   switch name {
   case "get_status": return status
   case "read_screen": readScreen(); return "Screen capture requested. OCR result will appear in the DeepX Jarvis window."
@@ -360,17 +363,26 @@ import Foundation
    else if let text = action.textToType { try desktop.typeText(text) }
    else { throw NSError(domain: "DeepXAction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown action."]) }
    status = "Approved and executed: \(action.detail)"
-   history.insert("APPROVED · \(action.detail)", at: 0)
+   history.insert("APPROVED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail)", at: 0)
+   if let name = action.geminiToolName {
+    gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "SUCCESS: The approved action completed: \(action.detail)")
+   }
   } catch {
    status = "Action failed: \(error.localizedDescription)"
-   history.insert("FAILED · \(action.detail)", at: 0)
+   history.insert("FAILED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail) · \(error.localizedDescription)", at: 0)
+   if let name = action.geminiToolName {
+    gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "ERROR: Approved action failed: \(error.localizedDescription)")
+   }
   }
  }
  func rejectPendingAction() {
   guard let action = pendingAction else { return }
-  history.insert("REJECTED · \(action.detail)", at: 0)
+  history.insert("REJECTED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail)", at: 0)
   pendingAction = nil
   status = "Rejected. Nothing was executed."
+  if let name = action.geminiToolName {
+   gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "REJECTED: The user declined this action. Nothing was executed.")
+  }
  }
 }
 struct PendingAction: Identifiable {
