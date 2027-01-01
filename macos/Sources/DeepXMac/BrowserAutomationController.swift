@@ -17,14 +17,11 @@ final class BrowserAutomationController {
 
     func inspectFrontBrowser() -> String {
         do {
-            let b = try selectedBrowser()
-            return try runAppleScript("tell application \"\(b.rawValue)\" to if (count of windows) is 0 then return \"No browser window.\"\n" +
-                (b == .safari
-                 ? "tell application \"Safari\" to return \"Safari · \" & (name of front document) & linefeed & (URL of front document)"
-                 : "tell application \"Google Chrome\" to return \"Chrome · \" & (title of active tab of front window) & linefeed & (URL of active tab of front window)"))
+            let raw = try execute("JSON.stringify({title:document.title,url:location.href})", in: selectedBrowser(), tabIndex: nil)
+            guard let data = raw.data(using: .utf8), let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return "Browser returned no tab metadata." }
+            return "\(object["title"] as? String ?? "Untitled")\n\(object["url"] as? String ?? "")"
         } catch { return "Browser inspection failed: " + error.localizedDescription }
     }
-
     func extractActivePageText() -> String {
         do {
             let b = try selectedBrowser()
@@ -108,7 +105,8 @@ final class BrowserAutomationController {
           const type=(el.type||'').toLowerCase();
           if(el.disabled||el.readOnly||['password','file','hidden','submit','button','reset'].includes(type)){out.push({selector,ok:false,error:'Field is disabled, read-only or restricted'});continue}
           if(!(['INPUT','TEXTAREA','SELECT'].includes(el.tagName)||el.isContentEditable)){out.push({selector,ok:false,error:'Target is not an editable form control'});continue}
-          if(el.tagName==='SELECT'){const option=Array.from(el.options).find(o=>o.value===value||o.text===value);if(!option){out.push({selector,ok:false,error:'No matching select option'});continue}el.value=option.value}
+          if(['checkbox','radio'].includes(type)){el.checked=['true','1','yes','checked'].includes(String(value).toLowerCase())}
+          else if(el.tagName==='SELECT'){const option=Array.from(el.options).find(o=>o.value===value||o.text===value);if(!option){out.push({selector,ok:false,error:'No matching select option'});continue}el.value=option.value}
           else if(el.isContentEditable){el.textContent=value}
           else {const setter=Object.getOwnPropertyDescriptor(el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value')?.set;if(setter)setter.call(el,value);else el.value=value}
           el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));out.push({selector,ok:true})
