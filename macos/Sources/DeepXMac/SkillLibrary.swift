@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 struct JarvisSkill: Identifiable, Codable, Hashable {
     let id: UUID
@@ -39,7 +40,9 @@ final class SkillLibrary: ObservableObject {
         guard !cleanInstructions.isEmpty, cleanInstructions.count <= 6000 else {
             throw NSError(domain: "DeepXSkills", code: 2, userInfo: [NSLocalizedDescriptionKey: "Skill instructions must be 1–6,000 characters."])
         }
-        guard !cleanInstructions.range(of: #"(?i)\\b(password|passcode|otp|api[_ -]?key|secret|bearer token|private key|ssh key)\\b"#, options: .regularExpression) .map({ _ in true }) ?? false else {
+        let secretPattern = try NSRegularExpression(pattern: #"(?i)\\b(password|passcode|otp|api[_ -]?key|secret|bearer|private key|ssh key|credential)\\b"#)
+        let secretRange = NSRange(cleanInstructions.startIndex..., in: cleanInstructions)
+        guard secretPattern.firstMatch(in: cleanInstructions, range: secretRange) == nil else {
             throw NSError(domain: "DeepXSkills", code: 3, userInfo: [NSLocalizedDescriptionKey: "Do not store secrets or credentials in skills."])
         }
         var next = skills
