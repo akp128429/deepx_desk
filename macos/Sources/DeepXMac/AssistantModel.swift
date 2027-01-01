@@ -159,6 +159,10 @@ import Foundation
    gemini.sendToolResponse(id: callID, name: name, result: browser.inspectFrontBrowser())
    return
   }
+  if name == "extract_browser_page" {
+   gemini.sendToolResponse(id: callID, name: name, result: String(browser.extractActivePageText().prefix(12000)))
+   return
+  }
   guard pendingAction == nil else {
    gemini.sendToolResponse(id: callID, name: name, result: "Another action is already awaiting user approval. Wait until it is approved or rejected.")
    return
