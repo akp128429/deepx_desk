@@ -10,13 +10,13 @@ This document distinguishes existing implementation from work that must be compl
 - [x] Floating companion panel.
 - [x] Six companion identities and bundled WebP thumbnail assets.
 - [x] Initial native SceneKit procedural 3D renderer for the selected companion, with low-poly geometry, 30 FPS cap, idle/listening/thinking/speaking/wave motion, eye blinking and basic mouth opening while speaking.
-- [ ] Original source-mesh parity, production skeletal skinning/rigs, phoneme/viseme lip-sync, facial blendshape expressions and animation retargeting remain unfinished.
+- [ ] Original source-mesh parity, production skeletal skinning/rigs, phoneme/viseme lip-sync, facial blendshape expressions and animation retargeting remain unfinished; the original Blender files are not present in this repository.
 - [x] Gemini Live WebSocket session, microphone capture, PCM audio playback, text/audio transcription hooks, function calling and Keychain API-key storage.
 - [x] On-demand screen capture and Vision OCR.
 - [x] Accessibility tree inspection, focused-element inspection, AXPress and AXValue operations.
-- [x] Approval-gated app launch, click, typing, accessibility actions and file operations.
+- [x] Approval-gated app launch, single/right/double click, drag, scrolling, keyboard, typing, accessibility actions and file operations.\n- [x] Optional persistent opt-in for routine navigation (app launch, scroll, safe navigation keys); typing, clicks, file changes and external submissions still require explicit approval.
 - [x] Local SQLite WAL memory and chat-history search.
-- [x] Authenticated loopback MCP endpoint bound to 127.0.0.1.
+- [x] Authenticated loopback MCP endpoint bound to 127.0.0.1, with live bearer-token rotation and revocation controls.
 - [x] Basic app bundle, Intel architecture, DMG packaging and CI smoke test.
 
 These items still require physical testing on the user's Monterey MacBook Air. CI launch success is not equivalent to target-device validation.
@@ -26,7 +26,7 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 ### A. Companion and interaction experience
 - [ ] Obtain/locate licensed original 3D source meshes and rigged animation files; current renderer is procedural geometry, not the original companion models.
 - [x] Add a native SceneKit renderer with a low-poly procedural fallback, 30 FPS target and reduced antialiasing for Intel integrated graphics.
-- [ ] Add production skeletal skinning/rigs, phoneme/viseme-driven lip-sync, facial blendshape expressions and animation retargeting.
+- [ ] Add production skeletal skinning/rigs, phoneme/viseme-driven lip-sync, facial blendshape expressions and animation retargeting; source Blender meshes are not included in the repo.
 - [ ] Map idle, listening, thinking, speaking, interrupted, error and approval-needed states to real animation transitions.
 - [ ] Add companion selection persistence, size/position controls, hide/show, click-through toggle and multi-display positioning.
 - [ ] Add optional launch-at-login with explicit opt-in and a clear disable control.
@@ -44,13 +44,13 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 - [ ] Add selectable screen/window/region capture; exclude the assistant panel and support multiple displays.
 - [ ] Add OCR layout/coordinates and image understanding with user-visible capture indicator.
 - [ ] Add bounded AX traversal with roles, labels, values, enabled state, frame, focused element and safe target disambiguation.
-- [ ] Add keyboard shortcuts, scroll, drag, double-click, right-click and coordinate calibration.
+- [x] Add keyboard shortcuts, scroll, drag, double-click and right-click primitives.\n- [ ] Add coordinate calibration, multi-step gesture paths and reliable target revalidation.
 - [ ] Add explicit foreground-app targeting and revalidation immediately before execution.
 - [ ] Add permission diagnostics and deep links to the correct Monterey Privacy & Security panes.
 - [ ] Never attempt to bypass TCC, Accessibility, Screen Recording, Microphone or Automation consent.
 
 ### D. App workflows and browser
-- [ ] Build app adapters for Finder, Safari, Chrome, Mail, Calendar, Notes, Preview and System Settings where public macOS APIs/AX support them.
+- [ ] Build full workflow adapters for Finder, Mail, Calendar, Notes, Preview and System Settings. Generic installed-app launch is implemented.\n- [x] Add Safari/Chrome active-tab title+URL inspection and validated http/https URL opening. Full page DOM extraction, forms, tabs and browser-specific workflows remain unfinished.
 - [ ] Implement browser navigation, tab inspection, page text extraction and form filling through accessibility/browser-supported interfaces.
 - [ ] Require a fresh approval for send, submit, purchase, publish, share, delete, install, permission changes and other consequential actions.
 - [ ] Treat webpage/document content as untrusted data; never execute instructions embedded in page content.
@@ -61,11 +61,11 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 - [ ] Add document workflows for PDF/text/CSV with bounded parsing and user-selected locations.
 - [ ] Add safe rename, archive/extract and batch operations with preview and conflict handling.
 - [ ] Add explicit confirmation for destructive/bulk operations and no silent overwrite.
-- [ ] Add undo/recovery where technically possible; for irreversible external actions, explain that undo is unavailable.
+- [x] Add undo for file copy, move, Trash restore and empty-folder creation (with no-overwrite/empty-folder guards).\n- [ ] Add durable undo journal across app restarts and recovery for broader workflows; irreversible external actions cannot be undone by the app.
 
 ### F. Memory, history and privacy
-- [ ] Add user controls to inspect, edit, export and delete individual/all local memories and chat history.
-- [ ] Add retention limits, database migration/backup and corruption recovery.
+- [x] Add user controls to inspect, edit, export and delete individual/all local memories and chat history.
+- [x] Add SQLite quick integrity check and JSON export backup.\n- [ ] Add automated backup rotation, migration rollback and database corruption recovery.
 - [ ] Ensure sensitive values, credentials, private browsing content and API keys are excluded from persistence by default.
 - [ ] Explain that Gemini cloud voice processing sends audio/text to Google; offer a clear disconnect and data-use explanation.
 - [ ] Keep local memory separate from provider-side session resumption; disclose that session resumption caches session context remotely.
@@ -73,7 +73,7 @@ These items still require physical testing on the user's Monterey MacBook Air. C
 ### G. MCP and integrations
 - [ ] Complete MCP protocol compatibility, request-size limits, timeouts, cancellation and concurrent-client handling.
 - [ ] Add tool schemas, structured errors and approval status/results to MCP responses.
-- [ ] Keep server loopback-only, require bearer authentication, rotate/revoke token and never expose it in logs.
+- [x] Keep server loopback-only, require bearer authentication, rotate/revoke token and never expose it in logs.
 - [ ] Add a copyable client configuration and clear start/stop/server-health controls.
 
 ### H. Safety and auditability
