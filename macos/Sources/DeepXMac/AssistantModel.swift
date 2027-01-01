@@ -226,6 +226,17 @@ import Foundation
  }
 
  func disconnectGemini() { gemini.disconnect(); geminiConnected = false; isSpeaking = false; audioLevel = 0; status = "Gemini Live disconnected." }
+ func stopAllActivity() {
+  if pendingAction != nil { cancelPendingAction() }
+  voiceInput.stop()
+  isListening = false
+  gemini.disconnect()
+  geminiConnected = false
+  isSpeaking = false
+  audioLevel = 0
+  stopMCP()
+  status = "Stop all completed: voice, pending approval and local MCP listener are stopped. No pending action was executed."
+ }
  func startMCP() {
   let server = LocalMCPServer { [weak self] name, args in
    return DispatchQueue.main.sync { self?.handleMCP(name, args) ?? "ERROR: Assistant unavailable." }
