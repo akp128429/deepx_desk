@@ -175,6 +175,15 @@ import Foundation
   case "click_screen":
    guard let x = (args["x"] as? NSNumber)?.doubleValue, let y = (args["y"] as? NSNumber)?.doubleValue, x >= 0, y >= 0, x < 20000, y < 20000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: valid x/y coordinates are required."); return }
    action = PendingAction(detail: "Gemini requests click at (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y), geminiToolCallID: callID, geminiToolName: name)
+
+  case "right_click_screen", "double_click_screen":
+   guard let x = (args["x"] as? NSNumber)?.doubleValue, let y = (args["y"] as? NSNumber)?.doubleValue, x >= 0, y >= 0, x < 20000, y < 20000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: valid x/y coordinates are required."); return }
+   let isRight = name == "right_click_screen"
+   action = PendingAction(detail: "Gemini requests \(isRight ? "right-click" : "double-click") at (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y), mouseButton: isRight ? "right" : "left", clickCount: isRight ? 1 : 2, geminiToolCallID: callID, geminiToolName: name)
+  case "drag_screen":
+   guard let x1 = (args["x1"] as? NSNumber)?.doubleValue, let y1 = (args["y1"] as? NSNumber)?.doubleValue, let x2 = (args["x2"] as? NSNumber)?.doubleValue, let y2 = (args["y2"] as? NSNumber)?.doubleValue, [x1,y1,x2,y2].allSatisfy({ $0 >= 0 && $0 < 20000 }) else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: valid start/end coordinates are required."); return }
+   action = PendingAction(detail: "Gemini requests drag from (\(Int(x1)), \(Int(y1))) to (\(Int(x2)), \(Int(y2)))", clickPoint: CGPoint(x: x1, y: y1), dragEndPoint: CGPoint(x: x2, y: y2), geminiToolCallID: callID, geminiToolName: name)
+
   case "type_text":
    guard let text = args["text"] as? String, !text.isEmpty, text.count <= 2000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: text must contain 1–2,000 characters."); return }
    action = PendingAction(detail: "Gemini requests typing: " + String(text.prefix(120)), textToType: text, geminiToolCallID: callID, geminiToolName: name)
@@ -421,7 +430,8 @@ import Foundation
     loadMemories()
    }
    else if let appName = action.appName { try apps.open(appName) }
-   else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
+   else if let point = action.clickPoint, let end = action.dragEndPoint { try desktop.drag(from: point, to: end) }
+   else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y, button: action.mouseButton == "right" ? .right : .left, clickCount: action.clickCount) }
    else if let delta = action.scrollDelta { try desktop.scroll(vertical: delta) }
    else if let key = action.keyToPress { try desktop.pressKey(key) }
    else if let op = action.fileOperation, let path = action.path1 {
@@ -481,6 +491,9 @@ struct PendingAction: Identifiable {
  let createdAt = Date()
  var appName: String? = nil
  var clickPoint: CGPoint? = nil
+ var dragEndPoint: CGPoint? = nil
+ var mouseButton: String = "left"
+ var clickCount: Int = 1
  var scrollDelta: Int? = nil
  var keyToPress: String? = nil
  var textToType: String? = nil
