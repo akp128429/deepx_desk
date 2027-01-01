@@ -101,6 +101,8 @@ final class LocalMCPServer {
             result = ["tools": [
                 ["name":"get_status","description":"Read assistant status.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"read_screen","description":"Capture and OCR the visible Mac screen on request.","inputSchema":["type":"object","properties":[:]]],
+                ["name":"list_directory","description":"List a local directory, skipping hidden files.","inputSchema":["type":"object","properties":["path":["type":"string"]],"required":["path"]]],
+                ["name":"read_text_file","description":"Read UTF-8 text up to 1 MB, excluding credential locations.","inputSchema":["type":"object","properties":["path":["type":"string"]],"required":["path"]]],
                 ["name":"inspect_focus","description":"Read the focused macOS accessibility element.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"inspect_accessibility_tree","description":"Read a bounded accessibility tree for the frontmost Mac application.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"prepare_press_element","description":"Prepare pressing a frontmost app accessibility element by exact label. Requires user approval.","inputSchema":["type":"object","properties":["target":["type":"string"]],"required":["target"]]],
