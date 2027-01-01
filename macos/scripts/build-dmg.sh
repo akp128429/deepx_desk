@@ -18,10 +18,9 @@ RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -
 if [ -n "$RESOURCE_BUNDLE" ] && [ -d "$RESOURCE_BUNDLE" ]; then
   cp -R "$RESOURCE_BUNDLE" "$APP/Contents/Resources/"
   COMPANION_DIR="$(find "$RESOURCE_BUNDLE" -type d -name Companions -print -quit)"
-  if [ -n "$COMPANION_DIR" ] && [ -d "$COMPANION_DIR" ]; then
-    rm -rf "$APP/Contents/Resources/Companions"
-    ditto "$COMPANION_DIR" "$APP/Contents/Resources/Companions"
-  fi
+  # SwiftPM .process flattens these WebP files in some toolchain versions.
+  # Copy every source image to the app resource root as a stable lookup location.
+  find "$RESOURCE_BUNDLE" -type f -name '*.webp' -exec cp {} "$APP/Contents/Resources/" \;
 else
   echo "SwiftPM resource bundle was not generated under .build/release." >&2
   find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d -print >&2
