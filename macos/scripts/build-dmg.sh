@@ -13,6 +13,7 @@ BIN="$ROOT/.build/x86_64-apple-macosx/release/DeepXMac"
 test -x "$BIN"
 cp "$BIN" "$APP/Contents/MacOS/DeepXMac"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
+printf 'APPL????' > "$APP/Contents/PkgInfo"
 RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d \( -name "*.bundle" -o -name "*.resources" \) -print -quit)"
 if [ -n "$RESOURCE_BUNDLE" ] && [ -d "$RESOURCE_BUNDLE" ]; then
   cp -R "$RESOURCE_BUNDLE" "$APP/Contents/Resources/"
@@ -21,6 +22,15 @@ else
   find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d -print >&2
   exit 1
 fi
+ICONSET="$DIST/AppIcon.iconset"
+mkdir -p "$ICONSET"
+swift "$ROOT/scripts/make-app-icon.swift" "$DIST/AppIcon-1024.png"
+for spec in "16:icon_16x16.png" "32:icon_16x16@2x.png" "32:icon_32x32.png" "64:icon_32x32@2x.png" "128:icon_128x128.png" "256:icon_128x128@2x.png" "256:icon_256x256.png" "512:icon_256x256@2x.png" "512:icon_512x512.png" "1024:icon_512x512@2x.png"; do
+  size="${spec%%:*}"; name="${spec#*:}"
+  sips -z "$size" "$size" "$DIST/AppIcon-1024.png" --out "$ICONSET/$name" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+test -s "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --deep --sign - "$APP"
 hdiutil create -volname "DeepX Jarvis" -srcfolder "$APP" -ov -format UDZO "$DMG"
 hdiutil verify "$DMG"
