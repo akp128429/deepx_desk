@@ -136,7 +136,7 @@ import Foundation
   case "open_app":
    guard let app = args["app_name"] as? String, !app.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: app_name is required."); return }
    action = PendingAction(detail: "Gemini requests opening app: " + app, appName: app, geminiToolCallID: callID, geminiToolName: name)
-  case "click_screen":
+  case "scroll_screen":\n   guard let delta = (args["delta_y"] as? NSNumber)?.intValue, abs(delta) <= 5000, delta != 0 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: delta_y must be between -5000 and 5000 and non-zero."); return }\n   action = PendingAction(detail: "Gemini requests vertical scroll: \\(delta)", scrollDelta: delta, geminiToolCallID: callID, geminiToolName: name)\n  case "press_key":\n   guard let key = args["key"] as? String, !key.isEmpty, key.count <= 20 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: key is required."); return }\n   action = PendingAction(detail: "Gemini requests key press: " + key, keyToPress: key, geminiToolCallID: callID, geminiToolName: name)\n  case "click_screen":
    guard let x = (args["x"] as? NSNumber)?.doubleValue, let y = (args["y"] as? NSNumber)?.doubleValue, x >= 0, y >= 0, x < 20000, y < 20000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: valid x/y coordinates are required."); return }
    action = PendingAction(detail: "Gemini requests click at (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y), geminiToolCallID: callID, geminiToolName: name)
   case "type_text":
@@ -330,7 +330,7 @@ import Foundation
     loadMemories()
    }
    else if let appName = action.appName { try apps.open(appName) }
-   else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }
+   else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y) }\n   else if let delta = action.scrollDelta { try desktop.scroll(vertical: delta) }\n   else if let key = action.keyToPress { try desktop.pressKey(key) }
    else if let op = action.fileOperation, let path = action.path1 {
     switch op {
     case "open": try files.openPath(path)
@@ -364,7 +364,7 @@ struct PendingAction: Identifiable {
  let detail: String
  let createdAt = Date()
  var appName: String? = nil
- var clickPoint: CGPoint? = nil
+ var clickPoint: CGPoint? = nil\n var scrollDelta: Int? = nil\n var keyToPress: String? = nil
  var textToType: String? = nil
  var axTarget: String? = nil
  var axAction: String? = nil
