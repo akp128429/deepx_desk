@@ -64,6 +64,8 @@ final class GeminiLiveSession: NSObject {
                     ["name":"press_element","description":"Prepare pressing an exact accessibility element in the frontmost app. User approval is required.","parameters":["type":"OBJECT","properties":["target":["type":"STRING"]],"required":["target"]]],
                     ["name":"set_element_value","description":"Prepare setting an accessibility text field. User approval is required.","parameters":["type":"OBJECT","properties":["target":["type":"STRING"],"value":["type":"STRING"]],"required":["target","value"]]],
                     ["name":"read_screen","description":"Capture and OCR the visible screen after the user requests screen understanding.","parameters":["type":"OBJECT","properties":[:]]],
+                    ["name":"list_directory","description":"List a local directory, skipping hidden files.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]],
+                    ["name":"read_text_file","description":"Read a local UTF-8 text file up to 1 MB, excluding credential locations.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]],
                     ["name":"inspect_accessibility_tree","description":"Read bounded accessibility controls from the frontmost app.","parameters":["type":"OBJECT","properties":[:]]],
                     ["name":"inspect_focus","description":"Read the currently focused accessibility element.","parameters":["type":"OBJECT","properties":[:]]],
                     ["name":"open_path","description":"Prepare opening a local file or folder. User approval is required.","parameters":["type":"OBJECT","properties":["path":["type":"STRING"]],"required":["path"]]],
