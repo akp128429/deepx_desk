@@ -103,6 +103,14 @@ final class LocalModelController: ObservableObject {
                              "--parallel", "1", "--no-webui"]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { [weak self] endedProcess in
+            Task { @MainActor in
+                guard let self, self.server?.processIdentifier == endedProcess.processIdentifier else { return }
+                self.server = nil
+                self.isRunning = false
+                self.status = "Local inference process exited (code \(endedProcess.terminationStatus))."
+            }
+        }
         do {
             try process.run()
             server = process
