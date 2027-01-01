@@ -109,6 +109,7 @@ struct ContentView: View {
       }
       HStack {
        Button("Export local data") { model.exportLocalData() }
+       Button("Backup database") { model.backupLocalDatabase() }
        Button("Check database") { model.checkMemoryIntegrity() }
        Button("Clear chat history", role: .destructive) { confirmClearChats = true }
        Button("Delete all memories", role: .destructive) { confirmDeleteMemories = true }
