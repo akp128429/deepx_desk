@@ -5,6 +5,13 @@ import SwiftUI
     private var statusItem: NSStatusItem?
     private var companionPanel: NSPanel?
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
     func attach(model: AssistantModel) {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -39,8 +46,13 @@ import SwiftUI
     }
 
     @objc private func openDashboard() {
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        NSApp.windows.first(where: { !($0 is NSPanel) })?.makeKeyAndOrderFront(nil)
+        if let window = NSApp.windows.first(where: { !($0 is NSPanel) }) {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            NSApp.sendAction(Selector(("showWindow:")), to: nil, from: nil)
+        }
     }
 
     @objc private func toggleCompanion() {
