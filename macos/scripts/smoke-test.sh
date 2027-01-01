@@ -5,7 +5,7 @@ BIN="$APP/Contents/MacOS/DeepXMac"
 test -d "$APP"
 test -x "$BIN"
 plutil -lint "$APP/Contents/Info.plist"
-lipo -verify_arch x86_64 "$BIN"
+lipo "$BIN" -verify_arch x86_64
 file "$BIN" | grep -q 'x86_64'
 otool -l "$BIN" | grep -A5 'LC_BUILD_VERSION' | grep -q 'minos 12.3'
 WEBP_COUNT="$(find "$APP/Contents/Resources" -type f -name '*.webp' | wc -l | tr -d ' ')"
