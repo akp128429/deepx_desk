@@ -8,6 +8,7 @@ import Foundation
 
 @MainActor final class AssistantModel: ObservableObject {
  @Published var command = ""
+ @Published var trustRoutineActions = UserDefaults.standard.bool(forKey: "deepx.trustRoutineActions") { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
  @Published var status = "Ready — waiting for your instruction."
  @Published var screenText = ""
  @Published var pendingAction: PendingAction? {
@@ -24,6 +25,12 @@ import Foundation
     self.status = "Pending approval expired after 60 seconds. Nothing was executed."
     if let name = action.geminiToolName {
      self.gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "Approval expired. Nothing was executed.")
+    }
+   }
+   if trustRoutineActions && Self.isRoutineAction(action) {
+    DispatchQueue.main.async { [weak self] in
+     guard let self, self.pendingAction?.id == action.id else { return }
+     self.approvePendingAction()
     }
    }
   }
@@ -54,6 +61,11 @@ import Foundation
  private let voiceOutput = VoiceOutputController()
  private var pendingExpiryTask: Task<Void, Never>?
 
+ private static func isRoutineAction(_ action: PendingAction) -> Bool {
+  if action.appName != nil || action.scrollDelta != nil { return true }
+  let safeKeys: Set<String> = ["tab", "escape", "up", "down", "left", "right", "home", "end", "pageup", "pagedown"]
+  return action.keyToPress.map { safeKeys.contains($0.lowercased()) } ?? false
+ }
  func refreshPermissions() {
   accessibilityGranted = AXIsProcessTrusted()
   screenRecordingGranted = CGPreflightScreenCaptureAccess()
