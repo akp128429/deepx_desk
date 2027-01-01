@@ -9,6 +9,8 @@ import Foundation
 @MainActor final class AssistantModel: ObservableObject {
  @Published var command = ""
  @Published var trustRoutineActions = UserDefaults.standard.bool(forKey: "deepx.trustRoutineActions") { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
+ @Published var undoDescription = ""
+ private var lastUndoOperation: (() throws -> Void)?
  @Published var status = "Ready — waiting for your instruction."
  @Published var screenText = ""
  @Published var pendingAction: PendingAction? {
@@ -472,10 +474,22 @@ import Foundation
    else if let op = action.fileOperation, let path = action.path1 {
     switch op {
     case "open": try files.openPath(path)
-    case "mkdir": try files.createFolder(path)
-    case "trash": try files.moveToTrash(path)
-    case "copy": if let destination = action.path2 { try files.copyItem(from: path, to: destination) } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
-    case "move": if let destination = action.path2 { try files.moveItem(from: path, to: destination) } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
+    case "mkdir":
+     try files.createFolder(path)
+     lastUndoOperation = { try self.files.removeEmptyFolder(path) }; undoDescription = "Remove empty folder " + path
+    case "trash":
+     let trashedPath = try files.moveToTrash(path)
+     lastUndoOperation = { try self.files.restoreFromTrash(trashedPath, to: path) }; undoDescription = "Restore " + path + " from Trash"
+    case "copy":
+     if let destination = action.path2 {
+      try files.copyItem(from: path, to: destination)
+      lastUndoOperation = { _ = try self.files.moveToTrash(destination) }; undoDescription = "Move copied item to Trash: " + destination
+     } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
+    case "move":
+     if let destination = action.path2 {
+      try files.moveItem(from: path, to: destination)
+      lastUndoOperation = { try self.files.moveItem(from: destination, to: path) }; undoDescription = "Move item back to " + path
+     } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
     default: throw NSError(domain: "DeepXFiles", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unknown file operation."])
     }
    }
@@ -497,6 +511,19 @@ import Foundation
     gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "ERROR: Approved action failed: \(error.localizedDescription)")
    }
   }
+ }
+ func undoLastFileAction() {
+  guard let operation = lastUndoOperation else { status = "There is no reversible file action to undo."; return }
+  do {
+   try operation()
+   lastUndoOperation = nil
+   let undone = undoDescription
+   undoDescription = ""
+   history.insert("UNDO · \(Date().formatted(date: .abbreviated, time: .standard)) · \(undone)", at: 0)
+   memoryStore?.appendChat("ACTION AUDIT · UNDO · " + undone)
+   status = "Undone: " + undone
+   loadMemories()
+  } catch { status = "Undo failed: " + error.localizedDescription }
  }
  func cancelPendingAction() {
   guard let action = pendingAction else { return }
