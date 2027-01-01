@@ -154,6 +154,7 @@ final class LocalMCPServer {
         case "tools/list":
             let tools: [[String: Any]] = [
                 ["name":"get_status","description":"Read assistant status.","inputSchema":["type":"object","properties":[:]]],
+                ["name":"cancel_pending_action","description":"Cancel the currently pending approval. No desktop action will execute.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"read_screen","description":"Capture and OCR the visible Mac screen on request.","inputSchema":["type":"object","properties":[:]]],
                 ["name":"list_directory","description":"List a local directory, skipping hidden files.","inputSchema":["type":"object","properties":["path":["type":"string"]],"required":["path"]]],
                 ["name":"read_text_file","description":"Read UTF-8 text up to 1 MB, excluding credential locations.","inputSchema":["type":"object","properties":["path":["type":"string"]],"required":["path"]]],
