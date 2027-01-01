@@ -73,6 +73,8 @@ struct ContentView: View {
       HStack {
        Button(model.mcpRunning ? "Stop MCP" : "Start MCP") { model.mcpRunning ? model.stopMCP() : model.startMCP() }
        Button("Copy client config") { model.copyMCPConfig() }.disabled(model.mcpToken.isEmpty)
+       Button("Rotate token") { model.rotateMCPToken() }.disabled(!model.mcpRunning)
+       Button("Revoke token", role: .destructive) { model.revokeMCPToken() }.disabled(model.mcpToken.isEmpty && !model.mcpRunning)
       }
       Text("MCP tools can read status/screen/focused control and prepare app, click or typing actions. Every desktop action still waits for your approval here.").font(.caption).foregroundColor(.secondary)
      }
