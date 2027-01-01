@@ -137,7 +137,7 @@ import Foundation
    guard let app = args["app_name"] as? String, !app.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: app_name is required."); return }
    action = PendingAction(detail: "Gemini requests opening app: " + app, appName: app, geminiToolCallID: callID, geminiToolName: name)
   case "scroll_screen":
-   guard let delta = (args["delta_y"] as? NSNumber)?.intValue, abs(delta) <= 5000, delta != 0 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: delta_y must be between -5000 and 5000 and non-zero."); return }
+   guard let delta = (args["delta_y"] as? NSNumber)?.intValue, delta >= -5000, delta <= 5000, delta != 0 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: delta_y must be between -5000 and 5000 and non-zero."); return }
    action = PendingAction(detail: "Gemini requests vertical scroll: \(delta)", scrollDelta: delta, geminiToolCallID: callID, geminiToolName: name)
   case "press_key":
    guard let key = args["key"] as? String, !key.isEmpty, key.count <= 20 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: key is required."); return }
