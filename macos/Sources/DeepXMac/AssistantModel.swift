@@ -19,6 +19,7 @@ import Foundation
     guard !Task.isCancelled, let self, self.pendingAction?.id == action.id else { return }
     self.pendingAction = nil
     self.history.insert("EXPIRED · \(action.detail)", at: 0)
+    self.memoryStore?.appendChat("ACTION AUDIT · EXPIRED · " + action.detail)
     if self.history.count > 100 { self.history = Array(self.history.prefix(100)) }
     self.status = "Pending approval expired after 60 seconds. Nothing was executed."
     if let name = action.geminiToolName {
@@ -419,12 +420,14 @@ import Foundation
    else { throw NSError(domain: "DeepXAction", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown action."]) }
    status = "Approved and executed: \(action.detail)"
    history.insert("APPROVED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail)", at: 0)
+   memoryStore?.appendChat("ACTION AUDIT · APPROVED · " + action.detail)
    if let name = action.geminiToolName {
     gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "SUCCESS: The approved action completed: \(action.detail)")
    }
   } catch {
    status = "Action failed: \(error.localizedDescription)"
    history.insert("FAILED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail) · \(error.localizedDescription)", at: 0)
+   memoryStore?.appendChat("ACTION AUDIT · FAILED · " + action.detail + " · " + error.localizedDescription)
    if let name = action.geminiToolName {
     gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "ERROR: Approved action failed: \(error.localizedDescription)")
    }
@@ -434,6 +437,7 @@ import Foundation
   guard let action = pendingAction else { return }
   pendingAction = nil
   history.insert("CANCELLED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail)", at: 0)
+  memoryStore?.appendChat("ACTION AUDIT · CANCELLED · " + action.detail)
   if history.count > 100 { history = Array(history.prefix(100)) }
   status = "Pending action cancelled. Nothing was executed."
   if let name = action.geminiToolName {
@@ -443,6 +447,7 @@ import Foundation
  func rejectPendingAction() {
   guard let action = pendingAction else { return }
   history.insert("REJECTED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail)", at: 0)
+  memoryStore?.appendChat("ACTION AUDIT · REJECTED · " + action.detail)
   pendingAction = nil
   status = "Rejected. Nothing was executed."
   if let name = action.geminiToolName {
