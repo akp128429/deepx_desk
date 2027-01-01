@@ -1,0 +1,113 @@
+# DeepX Jarvis macOS Feature Parity & Completion Checklist
+
+Target is intentionally limited to Intel x86_64 MacBook Air 7,2 on macOS Monterey 12.7.6. Minimum deployment target: macOS 12.3. Do not add Windows, Linux, or Apple Silicon build targets.
+
+This document distinguishes existing implementation from work that must be completed. A feature is not complete merely because a UI control or tool declaration exists; it must work on the target Mac and have a test or a documented OS-permission limitation.
+
+## Current implemented foundation (verify on-device before marking production-ready)
+
+- [x] Native SwiftUI application shell and menu-bar entry.
+- [x] Floating companion panel.
+- [x] Six companion visual identities and original bundled WebP animation assets; state-based idle/listening/thinking/speaking display.
+- [x] Gemini Live WebSocket session, microphone capture, PCM audio playback, text/audio transcription hooks, function calling and Keychain API-key storage.
+- [x] On-demand screen capture and Vision OCR.
+- [x] Accessibility tree inspection, focused-element inspection, AXPress and AXValue operations.
+- [x] Approval-gated app launch, click, typing, accessibility actions and file operations.
+- [x] Local SQLite WAL memory and chat-history search.
+- [x] Authenticated loopback MCP endpoint bound to 127.0.0.1.
+- [x] Basic app bundle, Intel architecture, DMG packaging and CI smoke test.
+
+These items still require physical testing on the user's Monterey MacBook Air. CI launch success is not equivalent to target-device validation.
+
+## Required completion work
+
+### A. Companion and interaction experience
+- [ ] Obtain/locate licensed original 3D source meshes and rigged animation files; do not claim 3D parity until real meshes render.
+- [ ] Add a native Metal/SceneKit-compatible 3D renderer that works on Intel HD 6000; provide a low-memory fallback.
+- [ ] Map idle, listening, thinking, speaking, interrupted, error and approval-needed states to real animation transitions.
+- [ ] Add companion selection persistence, size/position controls, hide/show, click-through toggle and multi-display positioning.
+- [ ] Add optional launch-at-login with explicit opt-in and a clear disable control.
+
+### B. Voice and conversation reliability
+- [ ] Verify the selected Gemini Live model ID and wire protocol against current official API docs before release.
+- [ ] Implement bounded reconnect with exponential backoff, jitter, GoAway handling, session resumption, cancellation and duplicate-message protection.
+- [ ] Handle microphone device changes, sleep/wake, permission revocation, audio route changes, interruptions and output-device changes.
+- [ ] Add push-to-talk and hands-free modes, mute indicator, explicit stop control and visible recording status.
+- [ ] Add conversation persistence, new-chat/delete/export controls and bounded context compaction.
+- [ ] Add offline/unavailable state and clear API quota/network error messages.
+- [ ] Keep API keys and session tokens in Keychain; never log secrets or audio payloads.
+
+### C. Screen understanding and desktop control
+- [ ] Add selectable screen/window/region capture; exclude the assistant panel and support multiple displays.
+- [ ] Add OCR layout/coordinates and image understanding with user-visible capture indicator.
+- [ ] Add bounded AX traversal with roles, labels, values, enabled state, frame, focused element and safe target disambiguation.
+- [ ] Add keyboard shortcuts, scroll, drag, double-click, right-click and coordinate calibration.
+- [ ] Add explicit foreground-app targeting and revalidation immediately before execution.
+- [ ] Add permission diagnostics and deep links to the correct Monterey Privacy & Security panes.
+- [ ] Never attempt to bypass TCC, Accessibility, Screen Recording, Microphone or Automation consent.
+
+### D. App workflows and browser
+- [ ] Build app adapters for Finder, Safari, Chrome, Mail, Calendar, Notes, Preview and System Settings where public macOS APIs/AX support them.
+- [ ] Implement browser navigation, tab inspection, page text extraction and form filling through accessibility/browser-supported interfaces.
+- [ ] Require a fresh approval for send, submit, purchase, publish, share, delete, install, permission changes and other consequential actions.
+- [ ] Treat webpage/document content as untrusted data; never execute instructions embedded in page content.
+- [ ] Clearly report unsupported app controls rather than pretending success.
+
+### E. Files and productivity
+- [ ] Add Finder selection/context, file preview, search and metadata operations.
+- [ ] Add document workflows for PDF/text/CSV with bounded parsing and user-selected locations.
+- [ ] Add safe rename, archive/extract and batch operations with preview and conflict handling.
+- [ ] Add explicit confirmation for destructive/bulk operations and no silent overwrite.
+- [ ] Add undo/recovery where technically possible; for irreversible external actions, explain that undo is unavailable.
+
+### F. Memory, history and privacy
+- [ ] Add user controls to inspect, edit, export and delete individual/all local memories and chat history.
+- [ ] Add retention limits, database migration/backup and corruption recovery.
+- [ ] Ensure sensitive values, credentials, private browsing content and API keys are excluded from persistence by default.
+- [ ] Explain that Gemini cloud voice processing sends audio/text to Google; offer a clear disconnect and data-use explanation.
+- [ ] Keep local memory separate from provider-side session resumption; disclose that session resumption caches session context remotely.
+
+### G. MCP and integrations
+- [ ] Complete MCP protocol compatibility, request-size limits, timeouts, cancellation and concurrent-client handling.
+- [ ] Add tool schemas, structured errors and approval status/results to MCP responses.
+- [ ] Keep server loopback-only, require bearer authentication, rotate/revoke token and never expose it in logs.
+- [ ] Add a copyable client configuration and clear start/stop/server-health controls.
+
+### H. Safety and auditability
+- [ ] Every action must show exact target, operation and relevant content before approval.
+- [ ] Approval must expire, be single-use and be invalidated if target state changes.
+- [ ] Add action history with timestamp, result, failure reason and recovery guidance.
+- [ ] Add cancel/stop-all control and interrupt active voice/automation immediately.
+- [ ] Never implement unrestricted shell execution or hidden privilege escalation.
+- [ ] Ask for macOS-native permission using supported OS prompts; the user must grant it in System Settings.
+
+### I. Performance and target compatibility
+- [ ] Profile memory/CPU/GPU on Intel HD 6000 and 8 GB RAM; cap animation and image buffers.
+- [ ] Use bounded queues, backpressure and audio buffer limits.
+- [ ] Test sleep/wake, low disk, network loss, API timeout, app termination and database lock/corruption.
+- [ ] Keep binary x86_64 only and deployment target <= 12.3.
+- [ ] Verify every bundled resource exists in the final app bundle.
+- [ ] Produce an ad-hoc signed Intel DMG; explain Gatekeeper first-open steps. Notarization requires Developer ID credentials and must not be claimed without it.
+
+## Release gates
+
+A release may be called **build successful** only after CI build, architecture, bundle/resource, code-signature and DMG checks pass.
+
+A release may be called **launch verified** only after the GUI launch smoke test passes.
+
+A release may be called **Monterey device verified** only after the app is installed and exercised on the actual MacBookAir7,2 running Monterey 12.7.6.
+
+A release may be called **feature complete** only when every required item above is implemented or explicitly excluded with the user's agreement, and the target-device test matrix passes. Original interactive 3D companion parity additionally requires real 3D model assets and a working renderer.
+
+## Required target-device test matrix
+
+- Fresh install, first launch, restart, upgrade install and uninstall.
+- Accessibility, Screen Recording, Microphone and Speech Recognition permission granted/denied/revoked.
+- Gemini connect/disconnect, API error, quota error, Wi-Fi loss, reconnect and session resume.
+- Screen OCR on Retina/non-Retina scaling, multiple displays and protected/blank windows.
+- App launch, click, type, AX press/value, cancel, approve, reject and stale approval.
+- File list/read/copy/move/create/trash with missing paths and name conflicts.
+- MCP unauthorized/authorized requests, malformed JSON, oversized body and concurrent calls.
+- SQLite restart, search, deletion, backup and simulated corruption.
+- Idle CPU/RAM, animation smoothness, thermal behavior and low-memory recovery.
+
