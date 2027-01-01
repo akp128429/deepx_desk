@@ -9,7 +9,7 @@ import Foundation
 @MainActor final class AssistantModel: ObservableObject {
  @Published var command = ""
  @Published var trustRoutineActions = UserDefaults.standard.bool(forKey: "deepx.trustRoutineActions") { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
- @Published var undoDescription = ""
+ @Published var undoDescription = FileUndoJournal.load()?.description ?? ""
  private var lastUndoOperation: (() throws -> Void)?
  @Published var status = "Ready — waiting for your instruction."
  @Published var screenText = ""
@@ -494,18 +494,22 @@ import Foundation
     case "mkdir":
      try files.createFolder(path)
      lastUndoOperation = { try self.files.removeEmptyFolder(path) }; undoDescription = "Remove empty folder " + path
+     FileUndoJournal.save(FileUndoRecord(kind: "removeEmptyFolder", first: path, second: nil, description: undoDescription))
     case "trash":
      let trashedPath = try files.moveToTrash(path)
      lastUndoOperation = { try self.files.restoreFromTrash(trashedPath, to: path) }; undoDescription = "Restore " + path + " from Trash"
+     FileUndoJournal.save(FileUndoRecord(kind: "restoreFromTrash", first: trashedPath, second: path, description: undoDescription))
     case "copy":
      if let destination = action.path2 {
       try files.copyItem(from: path, to: destination)
       lastUndoOperation = { _ = try self.files.moveToTrash(destination) }; undoDescription = "Move copied item to Trash: " + destination
+      FileUndoJournal.save(FileUndoRecord(kind: "trashCopiedItem", first: destination, second: nil, description: undoDescription))
      } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
     case "move":
      if let destination = action.path2 {
       try files.moveItem(from: path, to: destination)
       lastUndoOperation = { try self.files.moveItem(from: destination, to: path) }; undoDescription = "Move item back to " + path
+      FileUndoJournal.save(FileUndoRecord(kind: "moveBack", first: destination, second: path, description: undoDescription))
      } else { throw NSError(domain: "DeepXFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "Destination is missing."]) }
     default: throw NSError(domain: "DeepXFiles", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unknown file operation."])
     }
@@ -529,11 +533,28 @@ import Foundation
    }
   }
  }
+ func restoreUndoOperation() {
+  guard let record = FileUndoJournal.load() else { return }
+  undoDescription = record.description
+  switch record.kind {
+  case "removeEmptyFolder": lastUndoOperation = { [weak self] in guard let self else { return }; try self.files.removeEmptyFolder(record.first) }
+  case "restoreFromTrash":
+   guard let original = record.second else { return }
+   lastUndoOperation = { [weak self] in guard let self else { return }; try self.files.restoreFromTrash(record.first, to: original) }
+  case "trashCopiedItem": lastUndoOperation = { [weak self] in guard let self else { return }; _ = try self.files.moveToTrash(record.first) }
+  case "moveBack":
+   guard let original = record.second else { return }
+   lastUndoOperation = { [weak self] in guard let self else { return }; try self.files.moveItem(from: record.first, to: original) }
+  default: FileUndoJournal.clear(); undoDescription = ""
+  }
+ }
+
  func undoLastFileAction() {
   guard let operation = lastUndoOperation else { status = "There is no reversible file action to undo."; return }
   do {
    try operation()
    lastUndoOperation = nil
+   FileUndoJournal.clear()
    let undone = undoDescription
    undoDescription = ""
    history.insert("UNDO · \(Date().formatted(date: .abbreviated, time: .standard)) · \(undone)", at: 0)
