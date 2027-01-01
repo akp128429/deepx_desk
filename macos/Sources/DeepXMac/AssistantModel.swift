@@ -54,6 +54,7 @@ import Foundation
  private lazy var memoryStore: LocalMemoryStore? = try? LocalMemoryStore()
  private let screen = ScreenUnderstanding()
  private let apps = MacAppController()
+ private let browser = BrowserAutomationController()
  private let desktop = MacDesktopController()
  private let accessibility = MacAccessibilityController()
  private let files = MacFileController()
@@ -151,6 +152,10 @@ import Foundation
    gemini.sendToolResponse(id: callID, name: name, result: desktop.focusedElementSummary())
    return
   }
+  if name == "inspect_browser_page" {
+   gemini.sendToolResponse(id: callID, name: name, result: browser.inspectFrontBrowser())
+   return
+  }
   guard pendingAction == nil else {
    gemini.sendToolResponse(id: callID, name: name, result: "Another action is already awaiting user approval. Wait until it is approved or rejected.")
    return
@@ -163,6 +168,9 @@ import Foundation
   case "forget_memory":
    guard let fact = args["exact_fact"] as? String, !fact.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: exact_fact is required."); return }
    action = PendingAction(detail: "Gemini asks to delete this exact local memory: " + String(fact.prefix(140)), geminiToolCallID: callID, geminiToolName: name, memoryOperation: "delete", memoryContent: fact)
+  case "open_url":
+   guard let url = args["url"] as? String, !url.isEmpty, url.count <= 4096 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: a complete URL is required."); return }
+   action = PendingAction(detail: "Gemini requests opening browser URL: " + url, urlToOpen: url, geminiToolCallID: callID, geminiToolName: name)
   case "open_app":
    guard let app = args["app_name"] as? String, !app.isEmpty else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: app_name is required."); return }
    action = PendingAction(detail: "Gemini requests opening app: " + app, appName: app, geminiToolCallID: callID, geminiToolName: name)
@@ -231,6 +239,10 @@ import Foundation
   switch name {
   case "cancel_pending_action": cancelPendingAction(); return "Pending action cancelled. Nothing was executed."
   case "get_status": return status
+  case "inspect_browser_page": return browser.inspectFrontBrowser()
+  case "prepare_open_url":
+   guard let url = args["url"] as? String, !url.isEmpty, url.count <= 4096 else { return "ERROR: a complete URL is required." }
+   pendingAction = PendingAction(detail: "MCP request: open browser URL " + url, urlToOpen: url); return "Prepared. Approve this exact URL in DeepX Jarvis before opening."
   case "read_screen": readScreen(); return "Screen capture requested. OCR result will appear in the DeepX Jarvis window."
   case "list_directory":
    guard let path = args["path"] as? String else { return "ERROR: path is required." }
@@ -441,6 +453,7 @@ import Foundation
     loadMemories()
    }
    else if let appName = action.appName { try apps.open(appName) }
+   else if let url = action.urlToOpen { try browser.openURL(url) }
    else if let point = action.clickPoint, let end = action.dragEndPoint { try desktop.drag(from: point, to: end) }
    else if let point = action.clickPoint { try desktop.click(x: point.x, y: point.y, button: action.mouseButton == "right" ? .right : .left, clickCount: action.clickCount) }
    else if let delta = action.scrollDelta { try desktop.scroll(vertical: delta) }
@@ -501,6 +514,7 @@ struct PendingAction: Identifiable {
  let detail: String
  let createdAt = Date()
  var appName: String? = nil
+ var urlToOpen: String? = nil
  var clickPoint: CGPoint? = nil
  var dragEndPoint: CGPoint? = nil
  var mouseButton: String = "left"
