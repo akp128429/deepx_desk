@@ -10,7 +10,23 @@ import Foundation
  @Published var command = ""
  @Published var status = "Ready — waiting for your instruction."
  @Published var screenText = ""
- @Published var pendingAction: PendingAction?
+ @Published var pendingAction: PendingAction? {
+  didSet {
+   pendingExpiryTask?.cancel()
+   guard let action = pendingAction else { return }
+   pendingExpiryTask = Task { @MainActor [weak self] in
+    try? await Task.sleep(nanoseconds: 60_000_000_000)
+    guard !Task.isCancelled, let self, self.pendingAction?.id == action.id else { return }
+    self.pendingAction = nil
+    self.history.insert("EXPIRED · \(action.detail)", at: 0)
+    if self.history.count > 100 { self.history = Array(self.history.prefix(100)) }
+    self.status = "Pending approval expired after 60 seconds. Nothing was executed."
+    if let name = action.geminiToolName {
+     self.gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "Approval expired. Nothing was executed.")
+    }
+   }
+  }
+ }
  @Published var history: [String] = []
  @Published var accessibilityGranted = AXIsProcessTrusted()
  @Published var screenRecordingGranted = CGPreflightScreenCaptureAccess()
@@ -35,6 +51,7 @@ import Foundation
  private let files = MacFileController()
  private let voiceInput = VoiceInputController()
  private let voiceOutput = VoiceOutputController()
+ private var pendingExpiryTask: Task<Void, Never>?
 
  func refreshPermissions() {
   accessibilityGranted = AXIsProcessTrusted()
@@ -190,6 +207,7 @@ import Foundation
    return "ERROR: Another action is already awaiting approval. Approve or reject it before preparing another action."
   }
   switch name {
+  case "cancel_pending_action": cancelPendingAction(); return "Pending action cancelled. Nothing was executed."
   case "get_status": return status
   case "read_screen": readScreen(); return "Screen capture requested. OCR result will appear in the DeepX Jarvis window."
   case "list_directory":
@@ -410,6 +428,16 @@ import Foundation
    if let name = action.geminiToolName {
     gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "ERROR: Approved action failed: \(error.localizedDescription)")
    }
+  }
+ }
+ func cancelPendingAction() {
+  guard let action = pendingAction else { return }
+  pendingAction = nil
+  history.insert("CANCELLED · \(Date().formatted(date: .abbreviated, time: .standard)) · \(action.detail)", at: 0)
+  if history.count > 100 { history = Array(history.prefix(100)) }
+  status = "Pending action cancelled. Nothing was executed."
+  if let name = action.geminiToolName {
+   gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "CANCELLED: The user cancelled this pending action. Nothing was executed.")
   }
  }
  func rejectPendingAction() {
