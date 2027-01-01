@@ -17,7 +17,7 @@ final class MacDesktopController {
 
     func scroll(vertical: Int, horizontal: Int = 0) throws {
         guard AXIsProcessTrusted() else { throw permissionError() }
-        guard abs(vertical) <= 5000, abs(horizontal) <= 5000, vertical != 0 || horizontal != 0 else {
+        guard vertical >= -5000, vertical <= 5000, horizontal >= -5000, horizontal <= 5000, vertical != 0 || horizontal != 0 else {
             throw NSError(domain: "DeepXDesktop", code: 5, userInfo: [NSLocalizedDescriptionKey: "Scroll amount must be between -5,000 and 5,000."])
         }
         guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(vertical), wheel2: Int32(horizontal), wheel3: 0) else {
