@@ -42,6 +42,7 @@ struct ContentView: View {
         Button(model.isListening ? "Listening…" : "Dictate") { model.startListening() }.disabled(model.isListening || model.geminiConnected)
         Button("Stop dictation") { model.stopListening() }.disabled(!model.isListening)
         Button("Speak status") { model.speakStatus() }
+        Button("Stop all", role: .destructive) { model.stopAllActivity() }
        }
        if let pending = model.pendingAction {
         Divider()
