@@ -108,7 +108,8 @@ final class LocalMCPServer {
                 headers[pair[0].trimmingCharacters(in: .whitespaces).lowercased()] = pair[1].trimmingCharacters(in: .whitespaces)
             }
         }
-        guard headers["authorization"] == "Bearer \(token)" else {
+        tokenLock.lock(); let expectedAuthorization = "Bearer " + token; tokenLock.unlock()
+        guard headers["authorization"] == expectedAuthorization else {
             respond(fd, status: 401, body: ["error": "Unauthorized"])
             return
         }
