@@ -258,6 +258,7 @@ import Foundation
   case "cancel_pending_action": cancelPendingAction(); return "Pending action cancelled. Nothing was executed."
   case "get_status": return status
   case "inspect_browser_page": return browser.inspectFrontBrowser()
+  case "extract_browser_page": return String(browser.extractActivePageText().prefix(12000))
   case "prepare_open_url":
    guard let url = args["url"] as? String, !url.isEmpty, url.count <= 4096 else { return "ERROR: a complete URL is required." }
    pendingAction = PendingAction(detail: "MCP request: open browser URL " + url, urlToOpen: url); return "Prepared. Approve this exact URL in DeepX Jarvis before opening."
