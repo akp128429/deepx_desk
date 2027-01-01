@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euxo pipefail
 APP="${1:-$(cd "$(dirname "$0")/.." && pwd)/dist/DeepX Jarvis.app}"
+APP="$(cd "$(dirname "$APP")" && pwd)/$(basename "$APP")"
 BIN="$APP/Contents/MacOS/DeepXMac"
 test -d "$APP"
 test -x "$BIN"
