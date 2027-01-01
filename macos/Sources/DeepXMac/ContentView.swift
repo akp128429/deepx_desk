@@ -5,6 +5,8 @@ struct ContentView: View {
  @EnvironmentObject private var model: AssistantModel
  @State private var confirmDeleteMemories = false
  @State private var confirmClearChats = false
+ @State private var editingMemoryOld = ""
+ @State private var editingMemoryNew = ""
  var body: some View {
   VStack(spacing: 0) {
    HStack(spacing: 12) {
@@ -82,7 +84,20 @@ struct ContentView: View {
        Button("Save") { model.saveMemory() }.disabled(model.memoryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
        Button("Refresh") { model.loadMemories() }
       }
-      ForEach(Array(model.memories.prefix(5).enumerated()), id: \.offset) { _, item in Text("• \(item)").font(.caption).foregroundColor(.secondary) }
+      ForEach(Array(model.memories.prefix(20).enumerated()), id: \.offset) { _, item in
+       HStack {
+        Text("• \(item)").font(.caption).foregroundColor(.secondary).lineLimit(2)
+        Spacer()
+        Button("Edit") { editingMemoryOld = item; editingMemoryNew = item }
+       }
+      }
+      if !editingMemoryOld.isEmpty {
+       TextField("Edit saved memory", text: $editingMemoryNew)
+       HStack {
+        Button("Save edit") { model.editMemory(old: editingMemoryOld, new: editingMemoryNew); editingMemoryOld = ""; editingMemoryNew = "" }.disabled(editingMemoryNew.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        Button("Cancel") { editingMemoryOld = ""; editingMemoryNew = "" }
+       }
+      }
       HStack {
        Button("Export local data") { model.exportLocalData() }
        Button("Clear chat history", role: .destructive) { confirmClearChats = true }
