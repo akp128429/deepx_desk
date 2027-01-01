@@ -110,7 +110,7 @@ import Foundation
    action = PendingAction(detail: "Gemini requests opening app: " + app, appName: app, geminiToolCallID: callID, geminiToolName: name)
   case "click_screen":
    guard let x = (args["x"] as? NSNumber)?.doubleValue, let y = (args["y"] as? NSNumber)?.doubleValue, x >= 0, y >= 0, x < 20000, y < 20000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: valid x/y coordinates are required."); return }
-   action = PendingAction(detail: "Gemini requests click at (\\(Int(x)), \\(Int(y)))", clickPoint: CGPoint(x: x, y: y), geminiToolCallID: callID, geminiToolName: name)
+   action = PendingAction(detail: "Gemini requests click at (\(Int(x)), \(Int(y)))", clickPoint: CGPoint(x: x, y: y), geminiToolCallID: callID, geminiToolName: name)
   case "type_text":
    guard let text = args["text"] as? String, !text.isEmpty, text.count <= 2000 else { gemini.sendToolResponse(id: callID, name: name, result: "ERROR: text must contain 1–2,000 characters."); return }
    action = PendingAction(detail: "Gemini requests typing: " + String(text.prefix(120)), textToType: text, geminiToolCallID: callID, geminiToolName: name)
@@ -279,6 +279,7 @@ import Foundation
   guard Date().timeIntervalSince(action.createdAt) <= 60 else {
    history.insert("EXPIRED · \(action.detail)", at: 0)
    status = "Approval expired after 60 seconds. Prepare the action again."
+   if let name = action.geminiToolName { gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "Approval expired. Nothing was executed.") }
    return
   }
   do {
