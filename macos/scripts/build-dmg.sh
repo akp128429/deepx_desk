@@ -13,12 +13,12 @@ BIN="$ROOT/.build/x86_64-apple-macosx/release/DeepXMac"
 test -x "$BIN"
 cp "$BIN" "$APP/Contents/MacOS/DeepXMac"
 cp "$ROOT/Info.plist" "$APP/Contents/Info.plist"
-RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d \\( -name "*.bundle" -o -name "*.resources" \\) -print -quit)"
+RESOURCE_BUNDLE="$(find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d \( -name "*.bundle" -o -name "*.resources" \) -print -quit)"
 if [ -n "$RESOURCE_BUNDLE" ] && [ -d "$RESOURCE_BUNDLE" ]; then
   cp -R "$RESOURCE_BUNDLE" "$APP/Contents/Resources/"
 else
   echo "SwiftPM resource bundle was not generated under .build/release." >&2
-  find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 2 -type d -print >&2
+  find "$ROOT/.build/x86_64-apple-macosx/release" -maxdepth 3 -type d -print >&2
   exit 1
 fi
 codesign --force --deep --sign - "$APP"
