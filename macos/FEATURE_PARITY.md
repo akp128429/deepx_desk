@@ -8,7 +8,7 @@ This document distinguishes existing implementation from work that must be compl
 
 - [x] Native SwiftUI application shell and menu-bar entry.
 - [x] Floating companion panel.
-- [x] Six companion visual identities and original bundled WebP animation assets; state-based idle/listening/thinking/speaking display.
+- [x] Six companion identities and bundled WebP thumbnail assets.\n- [x] Initial native SceneKit procedural 3D renderer for the selected companion, with low-poly geometry, 30 FPS cap, idle/listening/thinking/speaking/wave motion, eye blinking and basic mouth opening while speaking.\n- [ ] Original source-mesh parity, production skeletal skinning/rigs, phoneme/viseme lip-sync, facial blendshape expressions and animation retargeting remain unfinished.
 - [x] Gemini Live WebSocket session, microphone capture, PCM audio playback, text/audio transcription hooks, function calling and Keychain API-key storage.
 - [x] On-demand screen capture and Vision OCR.
 - [x] Accessibility tree inspection, focused-element inspection, AXPress and AXValue operations.
@@ -97,7 +97,7 @@ A release may be called **launch verified** only after the GUI launch smoke test
 
 A release may be called **Monterey device verified** only after the app is installed and exercised on the actual MacBookAir7,2 running Monterey 12.7.6.
 
-A release may be called **feature complete** only when every required item above is implemented or explicitly excluded with the user's agreement, and the target-device test matrix passes. Original interactive 3D companion parity additionally requires real 3D model assets and a working renderer.
+A release may be called **feature complete** only when every required item above is implemented or explicitly excluded with the user's agreement, and the target-device test matrix passes. The current procedural SceneKit renderer is an initial 3D milestone, not original companion parity. Full 3D parity additionally requires licensed source meshes, production rigs, phoneme/viseme lip-sync, facial expression controls and target-device performance validation.
 
 ## Required target-device test matrix
 
