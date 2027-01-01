@@ -6,9 +6,15 @@ on:
     paths: ["macos/**", ".github/workflows/macos-intel-dmg.yml"]
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-15-intel
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.3"
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Intel runner
+        run: |
+          test "$(uname -m)" = "x86_64"
+          swift --version
       - name: Build Intel app and DMG
         working-directory: macos
         run: |
