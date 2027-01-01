@@ -63,8 +63,8 @@ final class MacFileController {
         guard FileManager.default.fileExists(atPath: source.path) else { throw failure("Path does not exist.") }
         var resultingURL: NSURL?
         try FileManager.default.trashItem(at: source, resultingItemURL: &resultingURL)
-        guard let trashedURL = resultingURL as URL? else { throw failure("Item was moved to Trash, but macOS did not return its restore location.") }
-        return trashedURL.path
+        guard let trashedPath = resultingURL?.path else { throw failure("Item was moved to Trash, but macOS did not return its restore location.") }
+        return trashedPath
     }
 
     func restoreFromTrash(_ trashedPath: String, to originalPath: String) throws {
