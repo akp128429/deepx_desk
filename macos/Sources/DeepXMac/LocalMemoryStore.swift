@@ -10,12 +10,14 @@ final class LocalMemoryStore {
         let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("DeepXJarvis", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
         let path = root.appendingPathComponent("memory.sqlite").path
         guard sqlite3_open(path, &db) == SQLITE_OK else { throw failure("Could not open local memory database.") }
         try execute("PRAGMA journal_mode=WAL;")
         try execute("PRAGMA busy_timeout=3000;")
         try execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, created_at REAL NOT NULL);")
         try execute("CREATE TABLE IF NOT EXISTS chat_history (id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT NOT NULL, created_at REAL NOT NULL);")
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
     }
 
     deinit { sqlite3_close(db) }
@@ -23,7 +25,7 @@ final class LocalMemoryStore {
     func save(_ raw: String) throws {
         let body = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty, body.count <= 1000 else { throw failure("Memory must be 1–1,000 characters.") }
-        let secret = try NSRegularExpression(pattern: "(?i)\\b(password|passcode|otp|one.time.password|api[_ -]?key|secret|bearer|private key)\\b")
+        let secret = try NSRegularExpression(pattern: "(?i)\\b(password|passcode|otp|one.time.password|api[_ -]?key|secret|bearer|private key|token|credential|access[_ -]?key|ssh key|client[_ -]?secret|refresh[_ -]?token)\\b")
         let range = NSRange(body.startIndex..., in: body)
         guard secret.firstMatch(in: body, range: range) == nil else { throw failure("This looks like a secret or credential. It was not saved.") }
         lock.lock(); defer { lock.unlock() }
@@ -54,6 +56,8 @@ final class LocalMemoryStore {
     func appendChat(_ line: String) {
         let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= 5000 else { return }
+        let sensitive = try? NSRegularExpression(pattern: "(?i)\\b(password|passcode|otp|api[_ -]?key|secret|bearer|token|credential|private key|ssh key)\\b")
+        if sensitive?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil { return }
         lock.lock(); defer { lock.unlock() }
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, "INSERT INTO chat_history(line, created_at) VALUES(?, ?)", -1, &statement, nil) == SQLITE_OK else { return }
