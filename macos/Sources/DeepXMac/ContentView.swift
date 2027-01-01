@@ -24,6 +24,8 @@ struct ContentView: View {
        Label("Screen Recording: " + (model.screenRecordingGranted ? "enabled" : "required"), systemImage: "rectangle.dashed.badge.record").font(.caption)
        Label("Microphone: " + (model.microphoneGranted ? "enabled" : "required"), systemImage: "mic").font(.caption)
        HStack { Button("Request permissions") { model.requestPermissions() }; Button("Check permissions") { model.refreshPermissions() } }
+       Toggle("Remember approval for routine navigation", isOn: $model.trustRoutineActions).toggleStyle(.switch)
+       Text("When enabled, opening apps, scrolling and safe navigation keys run without repeat prompts. Typing, clicks, file changes, memory deletion and external submissions still require approval. You can turn this off anytime.").font(.caption2).foregroundColor(.secondary)
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
       }.frame(maxWidth: .infinity, alignment: .leading)
