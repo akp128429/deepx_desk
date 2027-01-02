@@ -73,7 +73,14 @@ struct ContentView: View {
      VStack(alignment: .leading, spacing: 8) {
       HStack { Text("Gemini Live voice").font(.headline); Spacer(); Text(model.geminiConnected ? "CONNECTED" : "DISCONNECTED").font(.caption2).foregroundColor(model.geminiConnected ? .green : .secondary) }
       SecureField("Google Gemini API key (stored in macOS Keychain)", text: $model.geminiAPIKey)
-      TextField("Gemini Live model ID", text: $model.geminiModel).textFieldStyle(.roundedBorder)
+      Picker("Gemini Live model", selection: $model.geminiModel) {
+       Text("Gemini 3.8 Live · Recommended").tag("gemini-3.8-live")
+       Text("Gemini Live 2.5 Flash Native Audio").tag("gemini-live-2.5-flash-native-audio")
+      }.frame(maxWidth: 560)
+      Picker("Assistant voice", selection: $model.geminiVoice) {
+       ForEach(["Zephyr","Kore","Orus","Autonoe","Umbriel","Erinome","Laomedeia","Schedar","Achird","Sadachbia","Puck","Fenrir","Aoede","Enceladus","Algieba","Algenib","Achernar","Gacrux","Zubenelgenubi","Sadaltager","Charon","Leda","Callirrhoe","Iapetus","Despina","Rasalgethi","Alnilam","Pulcherrima","Vindemiatrix","Sulafat"], id: \\.self) { voice in Text(voice).tag(voice) }
+      }.frame(maxWidth: 560)
+      Text("Voice selection is applied on the next connection.").font(.caption2).foregroundColor(.secondary)
       HStack {
        Button("Connect live voice") { model.connectGemini() }.buttonStyle(.borderedProminent)
        Button("Disconnect") { model.disconnectGemini() }.disabled(!model.geminiConnected)
@@ -104,6 +111,7 @@ struct ContentView: View {
         .disabled(model.localModels.isRunning || model.localModels.isDownloading)
        Button("Stop local AI") { model.localModels.stop() }.disabled(!model.localModels.isRunning)
       }
+      if model.localModels.isDownloading { ProgressView(value: model.localModels.downloadProgress).frame(maxWidth: 560) }
       Text(model.localModels.status).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
       Text("When Gemini Live is disconnected, normal chat uses the running local model. Desktop-control commands still use the approval workflow. Local inference is CPU-only and may respond slowly on 8 GB Intel Macs.")
        .font(.caption2).foregroundColor(.secondary)

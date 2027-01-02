@@ -18,6 +18,7 @@ final class GeminiLiveSession: NSObject {
     private var automaticReconnectInProgress = false
     private var savedAPIKey = ""
     private var savedModel = ""
+    private var savedVoiceName = "Kore"
     private var savedSystemPrompt = ""
     private var onText: (String) -> Void = { _ in }
     private var onUserTranscript: (String) -> Void = { _ in }
@@ -26,7 +27,7 @@ final class GeminiLiveSession: NSObject {
     private var onAudioLevel: (Float) -> Void = { _ in }
     private var onToolCall: (String, [String: Any], String?) -> Void = { _, _, _ in }
 
-    func connect(apiKey: String, model: String, systemPrompt: String,
+    func connect(apiKey: String, model: String, voiceName: String = "Kore", systemPrompt: String,
                  onText: @escaping (String) -> Void,
                  onStatus: @escaping (String) -> Void,
                  onAudioActivity: @escaping (Bool) -> Void = { _ in },
@@ -37,6 +38,7 @@ final class GeminiLiveSession: NSObject {
         disconnect()
         savedAPIKey = apiKey
         savedModel = model
+        savedVoiceName = voiceName
         savedSystemPrompt = systemPrompt
         self.onText = onText
         self.onStatus = onStatus
@@ -67,7 +69,7 @@ final class GeminiLiveSession: NSObject {
                 "model": safeModel,
                 "generationConfig": [
                     "responseModalities": ["AUDIO"],
-                    "speechConfig": ["voiceConfig": ["prebuiltVoiceConfig": ["voiceName": "Kore"]]]
+                    "speechConfig": ["voiceConfig": ["prebuiltVoiceConfig": ["voiceName": voiceName]]]
                 ],
                 "systemInstruction": ["parts": [["text": systemPrompt]]],
                 "realtimeInputConfig": [
@@ -170,6 +172,7 @@ final class GeminiLiveSession: NSObject {
             self.connect(
                 apiKey: self.savedAPIKey,
                 model: self.savedModel,
+                voiceName: self.savedVoiceName,
                 systemPrompt: self.savedSystemPrompt,
                 onText: self.onText,
                 onStatus: self.onStatus,
@@ -199,7 +202,13 @@ final class GeminiLiveSession: NSObject {
                 self.connected = false
                 self.onAudioActivity(false)
                 self.onAudioLevel(0)
-                self.scheduleReconnect(reason: "Gemini Live disconnected: \(error.localizedDescription)")
+                let detail = error.localizedDescription
+                let lower = detail.lowercased()
+                if lower.contains("401") || lower.contains("403") || lower.contains("unauthorized") || lower.contains("invalid api key") || lower.contains("permission denied") {
+                    self.onStatus("Gemini authentication/access failed: \(detail). Check the API key and Live API access in Google AI Studio.")
+                } else {
+                    self.scheduleReconnect(reason: "Gemini Live disconnected: \(detail)")
+                }
             case .success(let message):
                 switch message {
                 case .string(let text): self.handleFrame(Data(text.utf8))
