@@ -723,10 +723,10 @@ import Foundation
 
   // A spoken "approved" is an explicit one-time confirmation for the one
   // currently displayed pending action. No action is approved without a pending item.
-  let approve = ["approved", "approve", "approve it", "i approve", "yes", "yes approve",
-                 "haan", "han", "haan approve", "manzoor", "manzoor hai",
-                 "मंजूर", "मंजूर है", "स्वीकृत", "हाँ", "हां", "कर दो"]
-  if approve.contains(where: { normalized == $0 || normalized.hasPrefix($0 + " ") }) {
+  let approve = ["approved", "approved please", "approve", "approve it", "i approve",
+                 "yes", "yes approve", "yes proceed", "haan", "han", "haan approve",
+                 "manzoor", "manzoor hai", "मंजूर", "मंजूर है", "स्वीकृत", "हाँ", "हां", "कर दो"]
+  if approve.contains(normalized) {
    approvePendingAction()
    return true
   }
