@@ -126,7 +126,7 @@ import Foundation
    self?.status = message
    if message.contains("Gemini Live connected") || message.contains("Microphone streaming") { self?.geminiConnected = true }
    else if message.contains("connection lost") || message.contains("disconnected") || message.contains("socket closed") || message.contains("reconnect limit") || message.contains("Gemini Live error") { self?.geminiConnected = false; self?.isSpeaking = false; self?.audioLevel = 0 }
-  } }, onAudioActivity: { [weak self] speaking in Task { @MainActor in self?.isSpeaking = speaking } }, onAudioLevel: { [weak self] level in Task { @MainActor in self?.audioLevel = level } }, onUserTranscript: { [weak self] text in Task { @MainActor in _ = self?.handleVoiceApproval(text) } }, onToolCall: { [weak self] name, args, id in Task { @MainActor in self?.handleGeminiTool(name, args, id) } })
+  } }, onAudioActivity: { [weak self] speaking in Task { @MainActor in self?.isSpeaking = speaking } }, onAudioLevel: { [weak self] level in Task { @MainActor in self?.audioLevel = level } }, onUserTranscript: { [weak self] text in Task { @MainActor in guard let self else { return }; if !self.handleVoiceApproval(text) { self.appendConversation("You: " + text) } } }, onToolCall: { [weak self] name, args, id in Task { @MainActor in self?.handleGeminiTool(name, args, id) } })
  }
 
  func handleGeminiTool(_ name: String, _ args: [String: Any], _ callID: String?) {
