@@ -210,10 +210,18 @@ final class GeminiLiveSession: NSObject {
                 self.connected = false
                 self.onAudioActivity(false)
                 self.onAudioLevel(0)
-                let detail = error.localizedDescription
+                let responseCode = (socket.response as? HTTPURLResponse)?.statusCode
+                let detail = (responseCode.map { "HTTP \($0): " } ?? "") + error.localizedDescription
                 let lower = detail.lowercased()
-                if lower.contains("401") || lower.contains("403") || lower.contains("unauthorized") || lower.contains("invalid api key") || lower.contains("permission denied") {
-                    self.onStatus("Gemini authentication/access failed: \(detail). Check the API key and Live API access in Google AI Studio.")
+                if responseCode == 400 || responseCode == 401 || responseCode == 403 || responseCode == 404 ||
+                   lower.contains("401") || lower.contains("403") || lower.contains("unauthorized") ||
+                   lower.contains("invalid api key") || lower.contains("permission denied") {
+                    self.stopped = true
+                    self.socket?.cancel(with: .goingAway, reason: nil)
+                    self.socket = nil
+                    self.session?.invalidateAndCancel()
+                    self.session = nil
+                    self.onStatus("Gemini authentication/model access failed: \(detail). Check the API key, selected model and Live API access in Google AI Studio. Automatic retries stopped.")
                 } else {
                     self.scheduleReconnect(reason: "Gemini Live disconnected: \(detail)")
                 }
