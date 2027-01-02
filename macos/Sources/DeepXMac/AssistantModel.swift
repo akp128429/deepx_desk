@@ -53,7 +53,7 @@ import Foundation
  @Published var memoryDraft = ""
  @Published var memories: [String] = []
  @Published var geminiAPIKey = KeychainStore.get("gemini.api.key") ?? ""
- @Published var geminiModel = KeychainStore.get("gemini.model").flatMap { ["gemini-4-live", "gemini-live-1"].contains($0) ? $0 : nil } ?? "gemini-4-live"
+ @Published var geminiModel = KeychainStore.get("gemini.model").flatMap { ["gemini-4-live"].contains($0) ? $0 : nil } ?? "gemini-4-live"
  @Published var geminiVoice = KeychainStore.get("gemini.voice") ?? "Kore"
  @Published var geminiConnected = false
  @Published var isSpeaking = false
