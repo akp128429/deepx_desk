@@ -108,6 +108,20 @@ final class LocalMCPServer {
                 headers[pair[0].trimmingCharacters(in: .whitespaces).lowercased()] = pair[1].trimmingCharacters(in: .whitespaces)
             }
         }
+        if let origin = headers["origin"], let host = URLComponents(string: origin)?.host?.lowercased(),
+           !["localhost", "127.0.0.1", "::1"].contains(host) {
+            respond(fd, status: 403, body: ["error": "MCP accepts browser origins from localhost only"])
+            return
+        }
+
+        let supportedVersions: Set<String> = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+        if let version = headers["mcp-protocol-version"], !supportedVersions.contains(version) {
+            respond(fd, status: 400, body: ["jsonrpc": "2.0", "id": NSNull(),
+                "error": ["code": -32602, "message": "Unsupported MCP protocol version.",
+                          "data": ["supportedVersions": Array(supportedVersions).sorted().reversed()] ]])
+            return
+        }
+
         tokenLock.lock(); let expectedAuthorization = "Bearer " + token; tokenLock.unlock()
         guard headers["authorization"] == expectedAuthorization else {
             respond(fd, status: 401, body: ["error": "Unauthorized"])
@@ -144,6 +158,25 @@ final class LocalMCPServer {
         }
         let id = request["id"] ?? NSNull()
         let params = request["params"] as? [String: Any] ?? [:]
+        let requestMeta = params["_meta"] as? [String: Any] ?? [:]
+        let bodyProtocolVersion = requestMeta["io.modelcontextprotocol/protocolVersion"] as? String
+        let headerProtocolVersion = headers["mcp-protocol-version"]
+        if bodyProtocolVersion == "2026-07-28" || headerProtocolVersion == "2026-07-28" {
+            guard bodyProtocolVersion == "2026-07-28", headerProtocolVersion == "2026-07-28",
+                  headers["mcp-method"] == method else {
+                respond(fd, status: 400, body: ["jsonrpc": "2.0", "id": id,
+                    "error": ["code": -32600, "message": "MCP protocol version metadata or Mcp-Method header is missing or mismatched."]])
+                return
+            }
+            if method == "tools/call" {
+                let requestedTool = (params["name"] as? String) ?? ""
+                guard !requestedTool.isEmpty, headers["mcp-name"] == requestedTool else {
+                    respond(fd, status: 400, body: ["jsonrpc": "2.0", "id": id,
+                        "error": ["code": -32600, "message": "Mcp-Name header must match params.name for tools/call."]])
+                    return
+                }
+            }
+        }
         if method.hasPrefix("notifications/") {
             // JSON-RPC notifications have no id and MUST NOT receive a JSON-RPC
             // response body. HTTP 202 with an empty body is the MCP transport ack.
@@ -158,8 +191,18 @@ final class LocalMCPServer {
 
         var result: [String: Any]
         switch method {
+        case "server/discover":
+            result = [
+                "resultType": "complete",
+                "supportedVersions": ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"],
+                "capabilities": ["tools": ["listChanged": false]],
+                "_meta": ["io.modelcontextprotocol/serverInfo": ["name": "deepx-jarvis-macos", "version": "0.5.0"]],
+                "instructions": "DeepX Jarvis exposes local screen, browser, accessibility, file and approval-gated desktop automation tools. Consequential actions require explicit user approval in the app or by voice.",
+                "ttlMs": 300000,
+                "cacheScope": "private"
+            ]
         case "initialize":
-            let supportedVersions: Set<String> = ["2025-06-18", "2025-03-26", "2024-11-05"]
+            let supportedVersions: Set<String> = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
             guard let requested = params["protocolVersion"] as? String else {
                 respond(fd, status: 200, body: ["jsonrpc": "2.0", "id": id,
                     "error": ["code": -32602, "message": "initialize requires protocolVersion."]])
@@ -225,7 +268,7 @@ final class LocalMCPServer {
 
     private func respond(_ fd: Int32, status: Int, body: [String: Any]?) {
         let payload = body.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.fragmentsAllowed]) } ?? Data()
-        let label = status == 200 ? "OK" : status == 202 ? "Accepted" : status == 401 ? "Unauthorized" : status == 404 ? "Not Found" : status == 413 ? "Payload Too Large" : status == 415 ? "Unsupported Media Type" : "Bad Request"
+        let label = status == 200 ? "OK" : status == 202 ? "Accepted" : status == 401 ? "Unauthorized" : status == 403 ? "Forbidden" : status == 404 ? "Not Found" : status == 413 ? "Payload Too Large" : status == 415 ? "Unsupported Media Type" : "Bad Request"
         let contentTypeHeader = body == nil ? "" : "Content-Type: application/json\r\n"
         let header = "HTTP/1.1 \(status) \(label)\r\n\(contentTypeHeader)Content-Length: \(payload.count)\r\nConnection: close\r\n\r\n"
         var response = Data(header.utf8)
