@@ -34,7 +34,7 @@ struct ContentView: View {
        HStack { Button("Request permissions") { model.requestPermissions() }; Button("Check permissions") { model.refreshPermissions() } }
        Text("Every desktop action waits for an explicit confirmation. Say “Approved” / “मंजूर” to execute once, or “Reject” / “Cancel” to stop it.").font(.caption2).foregroundColor(.secondary)
        HStack {
-        Text("Voice approval is required for every action; no automatic approvals are enabled.").font(.caption2).foregroundColor(.secondary)
+        Text("When Gemini Live is disconnected and speech permission is available, the microphone listens only while an approval is pending; it stops after approval or rejection.").font(.caption2).foregroundColor(.secondary)
        }
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
