@@ -143,7 +143,8 @@ import Foundation
   guard !model.isEmpty else { status = "Gemini Live model name is required."; return }
   KeychainStore.set(key, for: "gemini.api.key")
   let previousModel = KeychainStore.get("gemini.model")
-  if previousModel != model {
+  let previousVoice = KeychainStore.get("gemini.voice")
+  if previousModel != model || previousVoice != geminiVoice {
    // Session resumption handles are tied to the model/session configuration.
    // Never send a handle created by the previous Live model to the newly selected model.
    KeychainStore.delete("gemini.session.handle")
