@@ -105,6 +105,37 @@ import Foundation
   status = "Voice input stopped."
  }
  func speakStatus() { voiceOutput.speak(status) }
+ func validateGeminiAPIKey() {
+  let key = geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+  guard !key.isEmpty else {
+   status = "Paste your Google AI Studio API key first."
+   return
+  }
+  status = "Checking Google AI Studio API key and Gemini Developer API access…"
+  Task {
+   do {
+    var request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models")!)
+    request.httpMethod = "GET"
+    request.timeoutInterval = 25
+    request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+    let (data, response) = try await URLSession.shared.data(for: request)
+    guard let http = response as? HTTPURLResponse else {
+     throw NSError(domain: "DeepXGemini", code: 1, userInfo: [NSLocalizedDescriptionKey: "Google returned an invalid HTTP response."])
+    }
+    guard (200...299).contains(http.statusCode) else {
+     let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+     let error = object?["error"] as? [String: Any]
+     let message = error?["message"] as? String ?? String(data: data, encoding: .utf8) ?? "Unknown Google API error."
+     throw NSError(domain: "DeepXGemini", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Google AI Studio API check failed (HTTP \(http.statusCode)): \(message)"])
+    }
+    let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    let count = (object?["models"] as? [[String: Any]])?.count ?? 0
+    status = "Google AI Studio API key accepted; Gemini Developer API is reachable (\(count) models listed). Now press Connect live voice to verify Live API/model entitlement."
+   } catch {
+    status = error.localizedDescription
+   }
+  }
+ }
  func connectGemini() {
   let key = geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
   guard !key.isEmpty else { status = "Paste your Gemini API key first."; return }
