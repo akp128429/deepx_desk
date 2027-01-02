@@ -6,6 +6,7 @@ final class GeminiLiveSession: NSObject {
     private let queue = DispatchQueue(label: "ai.skydive.deepx.live", qos: .userInitiated)
     private var session: URLSession?
     private var socket: URLSessionWebSocketTask?
+    private var pendingSetupMessage: [String: Any]?
     private var audioEngine: AVAudioEngine?
     private var outputEngine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
@@ -67,8 +68,6 @@ final class GeminiLiveSession: NSObject {
         self.session = urlSession
         self.socket = task
         self.stopped = false
-        task.resume()
-        receiveNext()
         let safeModel = model.hasPrefix("models/") ? model : "models/" + model
         let setup: [String: Any] = [
             "setup": [
@@ -122,7 +121,9 @@ final class GeminiLiveSession: NSObject {
                 "sessionResumption": KeychainStore.get("gemini.session.handle").map { ["handle": $0] } ?? [:]
             ]
         ]
-        sendJSON(setup)
+        pendingSetupMessage = setup
+        task.resume()
+        receiveNext()
         onStatus("Connecting to Gemini Live…")
     }
 
@@ -138,6 +139,7 @@ final class GeminiLiveSession: NSObject {
         stopped = true
         connected = false
         reconnectScheduled = false
+        pendingSetupMessage = nil
         audioEngine?.stop()
         audioEngine?.inputNode.removeTap(onBus: 0)
         audioEngine = nil
@@ -202,7 +204,7 @@ final class GeminiLiveSession: NSObject {
     private func receiveNext() {
         guard !stopped, let socket else { return }
         socket.receive { [weak self] result in
-            guard let self else { return }
+            guard let self, self.socket === socket, !self.stopped else { return }
             switch result {
             case .failure(let error):
                 self.connected = false
@@ -249,10 +251,21 @@ final class GeminiLiveSession: NSObject {
         }
         if let error = root["error"] as? [String: Any] {
             let message = error["message"] as? String ?? "Unknown API error"
-            onStatus("Gemini Live error: \(message)")
-            let lower = message.lowercased()
-            if lower.contains("unavailable") || lower.contains("timeout") || lower.contains("internal") || lower.contains("overloaded") {
+            let code = (error["code"] as? NSNumber)?.stringValue ?? (error["status"] as? String ?? "unknown")
+            let lower = (message + " " + code).lowercased()
+            if lower.contains("unavailable") || lower.contains("timeout") || lower.contains("internal") || lower.contains("overloaded") || lower.contains("resource_exhausted") || lower.contains("429") || lower.contains("503") {
+                onStatus("Gemini temporary service error (\(code)): \(message)")
                 scheduleReconnect(reason: "Temporary Gemini service error.")
+            } else {
+                stopped = true
+                connected = false
+                audioEngine?.stop()
+                audioEngine = nil
+                socket?.cancel(with: .goingAway, reason: nil)
+                socket = nil
+                session?.invalidateAndCancel()
+                session = nil
+                onStatus("Gemini rejected the Live session (\(code)): \(message). Check the API key, model access and Live API availability.")
             }
             return
         }
@@ -392,13 +405,34 @@ final class GeminiLiveSession: NSObject {
 
 extension GeminiLiveSession: URLSessionWebSocketDelegate {
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
-        onStatus("Gemini secure WebSocket opened; waiting for setup.")
-    }
-    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
-        connected = false
-        if !stopped {
-            scheduleReconnect(reason: "Gemini Live socket closed (\(closeCode.rawValue)).")
+        guard self.socket === webSocketTask, !stopped else { return }
+        onStatus("Gemini secure WebSocket opened; sending Live session setup…")
+        guard let setup = pendingSetupMessage else {
+            onStatus("Gemini setup payload is missing. Press Reconnect.")
+            return
         }
+        pendingSetupMessage = nil
+        sendJSON(setup)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let webSocketTask = task as? URLSessionWebSocketTask,
+              self.socket === webSocketTask, !stopped, let error else { return }
+        let httpStatus = (webSocketTask.response as? HTTPURLResponse)?.statusCode
+        let detail = (httpStatus.map { "HTTP \($0): " } ?? "") + error.localizedDescription
+        if httpStatus == 400 || httpStatus == 401 || httpStatus == 403 || httpStatus == 404 {
+            stopped = true
+            connected = false
+            onStatus("Gemini connection rejected (\(detail)). Check the API key, selected model and Live API access. No automatic retry will be made for this error.")
+        } else {
+            scheduleReconnect(reason: "Gemini WebSocket transport failed: \(detail).")
+        }
+    }
+
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
+        guard self.socket === webSocketTask, !stopped else { return }
+        connected = false
+        scheduleReconnect(reason: "Gemini Live socket closed (\(closeCode.rawValue)).")
     }
 }
 
