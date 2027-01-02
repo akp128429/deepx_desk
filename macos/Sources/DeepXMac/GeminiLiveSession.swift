@@ -50,10 +50,16 @@ final class GeminiLiveSession: NSObject {
             onStatus("Gemini API key is required.")
             return
         }
-        let endpoint = URL(string: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")!
+        // Gemini Developer API authenticates raw Live WebSockets with ?key=... .
+        // x-goog-api-key is not the documented handshake mechanism for this endpoint.
+        var endpointComponents = URLComponents(string: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")!
+        endpointComponents.queryItems = [URLQueryItem(name: "key", value: apiKey)]
+        guard let endpoint = endpointComponents.url else {
+            onStatus("Gemini Live URL could not be created. Check the API key format.")
+            return
+        }
         var request = URLRequest(url: endpoint)
-        request.timeoutInterval = 20
-        request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        request.timeoutInterval = 30
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 30
         let urlSession = URLSession(configuration: config, delegate: self, delegateQueue: nil)
