@@ -45,6 +45,10 @@ struct ContentView: View {
      VStack(alignment: .leading, spacing: 8) {
       HStack { Text("Gemini Live voice").font(.headline); Spacer(); Text(model.geminiConnected ? "CONNECTED" : "DISCONNECTED").font(.caption2).foregroundColor(model.geminiConnected ? .green : .secondary) }
       SecureField("Google Gemini API key (stored in macOS Keychain)", text: $model.geminiAPIKey)
+      HStack {
+       Button("Validate AI Studio key") { model.validateGeminiAPIKey() }
+       Link("Open Google AI Studio API keys", destination: URL(string: "https://aistudio.google.com/app/apikey")!)
+      }
       Picker("Gemini Live model", selection: $model.geminiModel) {
        Text("Gemini 4 Live · Free-tier / legacy WebSocket").tag("gemini-4-live")
        Text("Gemini Live 1 · Paid-tier access").tag("gemini-live-1")
