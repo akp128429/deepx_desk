@@ -42,7 +42,7 @@ struct ContentView: View {
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
       }.frame(maxWidth: .infinity, alignment: .leading)
-      ChatPanel().frame(maxWidth: .infinity, minHeight: 380, maxHeight: 500)
+      ChatPanel().frame(maxWidth: .infinity, minHeight: 520, maxHeight: 680)
      }
      Divider()
      VStack(alignment: .leading, spacing: 8) {
