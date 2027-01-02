@@ -32,12 +32,9 @@ struct ContentView: View {
        Label("Screen Recording: " + (model.screenRecordingGranted ? "enabled" : "required"), systemImage: "rectangle.dashed.badge.record").font(.caption)
        Label("Microphone: " + (model.microphoneGranted ? "enabled" : "required"), systemImage: "mic").font(.caption)
        HStack { Button("Request permissions") { model.requestPermissions() }; Button("Check permissions") { model.refreshPermissions() } }
-       Toggle("Remember approval for routine navigation", isOn: $model.trustRoutineActions).toggleStyle(.switch)
-       Text("When enabled, app launch, browser navigation, opening files, scrolling and safe navigation keys run without repeat prompts. Other action types can be remembered individually after you approve them. Typing, clicks, Trash and memory deletion always require fresh approval.").font(.caption2).foregroundColor(.secondary)
-       Text("Voice approval works from Dictate mode or Gemini Live input transcription. Say approve, reject, or approve always while an action is waiting.").font(.caption2).foregroundColor(.secondary)
+       Text("Every desktop action waits for an explicit confirmation. Say “Approved” / “मंजूर” to execute once, or “Reject” / “Cancel” to stop it.").font(.caption2).foregroundColor(.secondary)
        HStack {
-        Text("Remembered action types: \(model.rememberedActionCategories.count)").font(.caption2).foregroundColor(.secondary)
-        Button("Revoke remembered approvals", role: .destructive) { model.clearRememberedApprovals() }
+        Text("Voice approval is required for every action; no automatic approvals are enabled.").font(.caption2).foregroundColor(.secondary)
        }
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
@@ -120,7 +117,7 @@ struct ContentView: View {
        Button("Rotate token") { model.rotateMCPToken() }.disabled(!model.mcpRunning)
        Button("Revoke token", role: .destructive) { model.revokeMCPToken() }.disabled(model.mcpToken.isEmpty && !model.mcpRunning)
       }
-      Text("MCP tools can read status/screen/focused control and prepare app, click or typing actions. Actions follow your remembered approval policy; sensitive actions still require fresh approval here.").font(.caption).foregroundColor(.secondary)
+      Text("MCP tools can read status/screen/focused control and prepare app, click or typing actions. Every action waits for explicit approval in DeepX Jarvis; spoken “Approved” confirms the pending action.").font(.caption).foregroundColor(.secondary)
      }
      Divider()
      VStack(alignment: .leading, spacing: 8) {
