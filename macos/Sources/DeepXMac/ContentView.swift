@@ -78,7 +78,7 @@ struct ContentView: View {
        Text("Gemini Live 2.5 Flash Native Audio").tag("gemini-live-2.5-flash-native-audio")
       }.frame(maxWidth: 560)
       Picker("Assistant voice", selection: $model.geminiVoice) {
-       ForEach(["Zephyr","Kore","Orus","Autonoe","Umbriel","Erinome","Laomedeia","Schedar","Achird","Sadachbia","Puck","Fenrir","Aoede","Enceladus","Algieba","Algenib","Achernar","Gacrux","Zubenelgenubi","Sadaltager","Charon","Leda","Callirrhoe","Iapetus","Despina","Rasalgethi","Alnilam","Pulcherrima","Vindemiatrix","Sulafat"], id: \\.self) { voice in Text(voice).tag(voice) }
+       ForEach(["Zephyr","Kore","Orus","Autonoe","Umbriel","Erinome","Laomedeia","Schedar","Achird","Sadachbia","Puck","Fenrir","Aoede","Enceladus","Algieba","Algenib","Achernar","Gacrux","Zubenelgenubi","Sadaltager","Charon","Leda","Callirrhoe","Iapetus","Despina","Rasalgethi","Alnilam","Pulcherrima","Vindemiatrix","Sulafat"], id: \.self) { voice in Text(voice).tag(voice) }
       }.frame(maxWidth: 560)
       Text("Voice selection is applied on the next connection.").font(.caption2).foregroundColor(.secondary)
       HStack {
