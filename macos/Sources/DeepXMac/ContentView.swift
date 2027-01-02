@@ -50,10 +50,9 @@ struct ContentView: View {
        Link("Open Google AI Studio API keys", destination: URL(string: "https://aistudio.google.com/app/apikey")!)
       }
       Picker("Gemini Live model", selection: $model.geminiModel) {
-       Text("Gemini 4 Live · Free-tier / legacy WebSocket").tag("gemini-4-live")
-       Text("Gemini Live 1 · Paid-tier access").tag("gemini-live-1")
+       Text("Gemini 4 Live · Google AI Studio").tag("gemini-4-live")
       }.frame(maxWidth: 560)
-      Text("Uses the legacy BidiGenerateContent WebSocket. Gemini Live 1 requires paid-tier access; Gemini 4 Live is the free-tier/legacy option. Create or manage the key in Google AI Studio.").font(.caption2).foregroundColor(.secondary)
+      Text("Uses the Gemini Developer API BidiGenerateContent WebSocket supported by Google AI Studio. The incompatible Gemini Live 1 endpoint is intentionally not offered here. Create or manage the key in Google AI Studio.").font(.caption2).foregroundColor(.secondary)
       Picker("Assistant voice", selection: $model.geminiVoice) {
        ForEach(["Zephyr","Kore","Orus","Autonoe","Umbriel","Erinome","Laomedeia","Schedar","Achird","Sadachbia","Puck","Fenrir","Aoede","Enceladus","Algieba","Algenib","Achernar","Gacrux","Zubenelgenubi","Sadaltager","Charon","Leda","Callirrhoe","Iapetus","Despina","Rasalgethi","Alnilam","Pulcherrima","Vindemiatrix","Sulafat"], id: \.self) { voice in Text(voice).tag(voice) }
       }.frame(maxWidth: 560)
