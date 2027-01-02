@@ -56,8 +56,7 @@ struct ChatPanel: View {
             }
             Divider()
             HStack(alignment: .bottom, spacing: 10) {
-                TextField("Message Jarvis…", text: $draft, axis: .vertical)
-                    .lineLimit(1...5)
+                TextField("Message Jarvis…", text: $draft)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(send)
                 Button(action: send) {
