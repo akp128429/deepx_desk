@@ -8,16 +8,87 @@ struct LocalModelOption: Identifiable, Hashable {
     let repository: String
     let fileName: String
     let approximateGB: String
+    let expectedSizeBytes: Int64
 
     var downloadURL: URL {
-        URL(string: "https://huggingface.co/\(repository)/resolve/main/\(fileName)?download=true")!
+        URL(string: "https://huggingface.co/\(repository)/resolve/main/\(fileName)")!
     }
 
     static let catalog: [LocalModelOption] = [
-        .init(id: "qwen3-0.6b", title: "Qwen 3 · 0.6B Instruct", family: "Qwen", repository: "ggml-org/Qwen3-0.6B-GGUF", fileName: "Qwen3-0.6B-Q4_0.gguf", approximateGB: "0.43 GB"),
-        .init(id: "llama-3.2-1b", title: "Llama 3.2 · 1B Instruct", family: "Meta", repository: "bartowski/Llama-3.2-1B-Instruct-GGUF", fileName: "Llama-3.2-1B-Instruct-Q4_K_M.gguf", approximateGB: "0.8 GB"),
-        .init(id: "gemma-3-1b", title: "Gemma 3 · 1B IT", family: "Gemma", repository: "ggml-org/gemma-3-1b-it-GGUF", fileName: "gemma-3-1b-it-Q4_K_M.gguf", approximateGB: "0.8 GB")
+        .init(id: "qwen3-0.6b", title: "Qwen 3 · 0.6B Instruct", family: "Qwen", repository: "ggml-org/Qwen3-0.6B-GGUF", fileName: "Qwen3-0.6B-Q4_0.gguf", approximateGB: "0.43 GB", expectedSizeBytes: 429_000_000),
+        .init(id: "llama-3.2-1b", title: "Llama 3.2 · 1B Instruct", family: "Meta", repository: "bartowski/Llama-3.2-1B-Instruct-GGUF", fileName: "Llama-3.2-1B-Instruct-Q4_K_M.gguf", approximateGB: "0.8 GB", expectedSizeBytes: 808_000_000),
+        .init(id: "gemma-3-1b", title: "Gemma 3 · 1B IT", family: "Gemma", repository: "ggml-org/gemma-3-1b-it-GGUF", fileName: "gemma-3-1b-it-Q4_K_M.gguf", approximateGB: "0.8 GB", expectedSizeBytes: 806_000_000)
     ]
+}
+
+
+private final class LocalModelDownloadDelegate: NSObject, URLSessionDownloadDelegate {
+    private let destination: URL
+    private let onProgress: (Double) -> Void
+    private var continuation: CheckedContinuation<HTTPURLResponse, Error>?
+    private var session: URLSession?
+    private let lock = NSLock()
+    private var completed = false
+
+    init(destination: URL, onProgress: @escaping (Double) -> Void) {
+        self.destination = destination
+        self.onProgress = onProgress
+    }
+
+    func download(_ request: URLRequest) async throws -> HTTPURLResponse {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = 180
+            configuration.timeoutIntervalForResource = 3600
+            let delegateQueue = OperationQueue()
+            delegateQueue.maxConcurrentOperationCount = 1
+            let session = URLSession(configuration: configuration, delegate: self, delegateQueue: delegateQueue)
+            self.session = session
+            session.downloadTask(with: request).resume()
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        onProgress(min(0.99, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        guard let response = downloadTask.response as? HTTPURLResponse else {
+            complete(.failure(NSError(domain: "DeepXLocalModel", code: 10,
+                userInfo: [NSLocalizedDescriptionKey: "Hugging Face returned no HTTP response."])))
+            return
+        }
+        do {
+            if FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
+            try FileManager.default.moveItem(at: location, to: destination)
+            complete(.success(response))
+        } catch {
+            complete(.failure(error))
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { complete(.failure(error)) }
+    }
+
+    private func complete(_ result: Result<HTTPURLResponse, Error>) {
+        lock.lock()
+        guard !completed else { lock.unlock(); return }
+        completed = true
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume(with: result)
+        session?.finishTasksAndInvalidate()
+        session = nil
+    }
 }
 
 @MainActor
@@ -62,45 +133,65 @@ final class LocalModelController: ObservableObject {
         guard let option = activeModel, !isDownloading else { return }
         isDownloading = true
         downloadProgress = 0
-        status = "Downloading \(option.title). The model stays on this Mac."
+        status = "Connecting to Hugging Face for \(option.title)…"
         Task {
+            let staged = modelDirectory.appendingPathComponent(option.fileName + ".partial")
             defer { isDownloading = false }
             do {
+                try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
+                if FileManager.default.fileExists(atPath: staged.path) {
+                    try FileManager.default.removeItem(at: staged)
+                }
+                if let free = try? modelDirectory.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
+                   Int64(free) < option.expectedSizeBytes + 150_000_000 {
+                    throw NSError(domain: "DeepXLocalModel", code: 11,
+                        userInfo: [NSLocalizedDescriptionKey: "Not enough free disk space. This model needs about \(option.approximateGB) plus temporary download space. Free up disk space and retry."])
+                }
+
                 var request = URLRequest(url: option.downloadURL)
-                request.timeoutInterval = 60 * 60
+                request.httpMethod = "GET"
+                request.timeoutInterval = 180
                 request.cachePolicy = .reloadIgnoringLocalCacheData
                 request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-                request.setValue("DeepX-Jarvis/1.0", forHTTPHeaderField: "User-Agent")
-                let (temporaryURL, response) = try await URLSession.shared.download(for: request)
-                guard let http = response as? HTTPURLResponse else {
-                    throw NSError(domain: "DeepXLocalModel", code: 1, userInfo: [NSLocalizedDescriptionKey: "Hugging Face returned an invalid HTTP response."])
+                request.setValue("DeepX-Jarvis-macOS/1.0", forHTTPHeaderField: "User-Agent")
+
+                let downloader = LocalModelDownloadDelegate(destination: staged) { [weak self] progress in
+                    Task { @MainActor in self?.downloadProgress = progress }
                 }
+                status = "Downloading \(option.title) from Hugging Face…"
+                let http = try await downloader.download(request)
                 guard (200...299).contains(http.statusCode) else {
-                    let detail = HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
-                    throw NSError(domain: "DeepXLocalModel", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Hugging Face download failed (HTTP \(http.statusCode): \(detail)). Check the model URL, network, or repository availability."])
+                    let body = (try? String(contentsOf: staged, encoding: .utf8)) ?? ""
+                    let detail = String(body.prefix(360)).trimmingCharacters(in: .whitespacesAndNewlines)
+                    throw NSError(domain: "DeepXLocalModel", code: http.statusCode,
+                        userInfo: [NSLocalizedDescriptionKey: "Hugging Face returned HTTP \(http.statusCode) (\(HTTPURLResponse.localizedString(forStatusCode: http.statusCode))). \(detail)"])
                 }
-                let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
+
+                let attributes = try FileManager.default.attributesOfItem(atPath: staged.path)
                 let byteCount = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-                guard byteCount > 100_000_000 else {
-                    throw NSError(domain: "DeepXLocalModel", code: 2, userInfo: [NSLocalizedDescriptionKey: "Downloaded file is too small (\(byteCount) bytes); the server may have returned an HTML error page instead of GGUF weights."])
+                guard byteCount >= max(100_000_000, Int64(Double(option.expectedSizeBytes) * 0.90)) else {
+                    throw NSError(domain: "DeepXLocalModel", code: 12,
+                        userInfo: [NSLocalizedDescriptionKey: "Download was incomplete: received \(byteCount) bytes; expected approximately \(option.expectedSizeBytes). Delete the partial download and retry."])
                 }
-                let handle = try FileHandle(forReadingFrom: temporaryURL)
+                let handle = try FileHandle(forReadingFrom: staged)
                 let magic = try handle.read(upToCount: 4) ?? Data()
                 try handle.close()
                 guard String(data: magic, encoding: .ascii) == "GGUF" else {
-                    throw NSError(domain: "DeepXLocalModel", code: 3, userInfo: [NSLocalizedDescriptionKey: "The downloaded file is not a valid GGUF model. The partial file was rejected."])
+                    throw NSError(domain: "DeepXLocalModel", code: 13,
+                        userInfo: [NSLocalizedDescriptionKey: "The downloaded file does not have the GGUF signature. Hugging Face may have returned an error page or an incompatible file."])
                 }
+
                 let destination = modelDirectory.appendingPathComponent(option.fileName)
-                let staged = modelDirectory.appendingPathComponent(option.fileName + ".partial")
-                if FileManager.default.fileExists(atPath: staged.path) { try FileManager.default.removeItem(at: staged) }
-                try FileManager.default.moveItem(at: temporaryURL, to: staged)
-                if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    try FileManager.default.removeItem(at: destination)
+                }
                 try FileManager.default.moveItem(at: staged, to: destination)
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
                 refreshDownloadedModels()
                 downloadProgress = 1
                 status = "Downloaded and validated \(option.title) (\(byteCount / 1_000_000) MB). Ready to start local inference."
             } catch {
+                try? FileManager.default.removeItem(at: staged)
                 downloadProgress = 0
                 status = "Model download failed: \(error.localizedDescription)"
             }
