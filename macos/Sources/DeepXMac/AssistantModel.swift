@@ -125,7 +125,7 @@ import Foundation
   gemini.connect(apiKey: key, model: model, voiceName: geminiVoice, systemPrompt: prompt, onText: { [weak self] line in Task { @MainActor in self?.appendConversation(line) } }, onStatus: { [weak self] message in Task { @MainActor in
    self?.status = message
    if message.contains("Gemini Live connected") || message.contains("Microphone streaming") { self?.geminiConnected = true }
-   else if message.contains("connection lost") || message.contains("disconnected") || message.contains("socket closed") || message.contains("reconnect limit") || message.contains("Gemini Live error") { self?.geminiConnected = false; self?.isSpeaking = false; self?.audioLevel = 0 }
+   else if message.contains("connection lost") || message.contains("disconnected") || message.contains("socket closed") || message.contains("reconnect limit") || message.contains("Gemini Live error") || message.contains("Gemini rejected") || message.contains("connection rejected") || message.contains("authentication/model access failed") || message.contains("authentication/access failed") || message.contains("temporary service error") || message.contains("WebSocket transport failed") { self?.geminiConnected = false; self?.isSpeaking = false; self?.audioLevel = 0 }
   } }, onAudioActivity: { [weak self] speaking in Task { @MainActor in self?.isSpeaking = speaking } }, onAudioLevel: { [weak self] level in Task { @MainActor in self?.audioLevel = level } }, onUserTranscript: { [weak self] text in Task { @MainActor in guard let self else { return }; if !self.handleVoiceApproval(text) { self.appendConversation("You: " + text) } } }, onToolCall: { [weak self] name, args, id in Task { @MainActor in self?.handleGeminiTool(name, args, id) } })
  }
 
