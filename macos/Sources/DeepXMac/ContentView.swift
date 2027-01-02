@@ -42,32 +42,7 @@ struct ContentView: View {
        Button { model.readScreen() } label: { Label("Understand current screen", systemImage: "viewfinder") }.buttonStyle(.borderedProminent)
        Text("Status").font(.headline); Text(model.status).font(.callout).foregroundColor(.secondary).textSelection(.enabled)
       }.frame(maxWidth: .infinity, alignment: .leading)
-      VStack(alignment: .leading, spacing: 10) {
-       Text("Command").font(.headline)
-       TextField("Ask Jarvis · open Safari · press Send · tree · open path ~/Downloads", text: $model.command).textFieldStyle(.roundedBorder).onSubmit { model.sendToGemini() }
-       HStack {
-        Button("Send") { model.sendToGemini() }.buttonStyle(.borderedProminent)
-        Button(model.isListening ? "Listening…" : "Dictate") { model.startListening() }.disabled(model.isListening || model.geminiConnected)
-        Button("Stop dictation") { model.stopListening() }.disabled(!model.isListening)
-        Button("Speak status") { model.speakStatus() }
-        Button("Stop all", role: .destructive) { model.stopAllActivity() }
-       }
-       if let pending = model.pendingAction {
-        Divider()
-        Text("Approval required").font(.headline).foregroundColor(.orange)
-        Text(pending.detail).textSelection(.enabled)
-        HStack {
-         Button("Cancel action") { model.cancelPendingAction() }
-         Button("Reject") { model.rejectPendingAction() }
-         Button("Approve once") { model.approvePendingAction() }.buttonStyle(.borderedProminent)
-         if model.canRememberPendingAction {
-          Button("Approve & remember this type") { model.approveAndRememberPendingAction() }
-         }
-        }
-        Text("Voice: say “approve” / “haan manzoor” once, or “approve always” to remember this eligible action type. Sensitive actions such as typing, clicks, Trash and memory deletion always need fresh approval.")
-         .font(.caption2).foregroundColor(.secondary)
-       }
-      }.frame(width: 390, alignment: .leading)
+      ChatPanel().frame(maxWidth: .infinity, minHeight: 380, maxHeight: 500)
      }
      Divider()
      VStack(alignment: .leading, spacing: 8) {
@@ -86,13 +61,6 @@ struct ContentView: View {
        Button("Disconnect") { model.disconnectGemini() }.disabled(!model.geminiConnected)
       }
       Text("Live microphone audio streams to Gemini; spoken replies play through your Mac. A Google API key and microphone permission are required.").font(.caption).foregroundColor(.secondary)
-      ScrollView {
-       VStack(alignment: .leading, spacing: 5) {
-        ForEach(Array(model.conversation.suffix(12).enumerated()), id: \.offset) { _, line in
-         Text(line).font(.system(.caption, design: .rounded)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-        }
-       }.padding(8)
-      }.frame(height: 110).background(Color.secondary.opacity(0.07)).clipShape(RoundedRectangle(cornerRadius: 8))
      }
      Divider()
      VStack(alignment: .leading, spacing: 9) {
