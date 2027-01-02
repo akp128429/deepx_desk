@@ -8,7 +8,7 @@ import Foundation
 
 @MainActor final class AssistantModel: ObservableObject {
  @Published var command = ""
- @Published var trustRoutineActions = (UserDefaults.standard.object(forKey: "deepx.trustRoutineActions") as? Bool ?? true) { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
+ @Published var trustRoutineActions = false { didSet { UserDefaults.standard.set(trustRoutineActions, forKey: "deepx.trustRoutineActions") } }
  @Published private(set) var rememberedActionCategories = Set(UserDefaults.standard.stringArray(forKey: "deepx.rememberedActionCategories") ?? [])
  let skillLibrary = SkillLibrary()
  @Published private(set) var skills: [JarvisSkill] = []
@@ -32,12 +32,6 @@ import Foundation
      self.gemini.sendToolResponse(id: action.geminiToolCallID, name: name, result: "Approval expired. Nothing was executed.")
     }
    }
-   if (trustRoutineActions && Self.isRoutineAction(action)) || rememberedActionCategories.contains(Self.actionCategory(action)) {
-    DispatchQueue.main.async { [weak self] in
-     guard let self, self.pendingAction?.id == action.id else { return }
-     self.approvePendingAction()
-    }
-   }
   }
  }
  @Published var history: [String] = []
@@ -48,7 +42,7 @@ import Foundation
  @Published var memoryDraft = ""
  @Published var memories: [String] = []
  @Published var geminiAPIKey = KeychainStore.get("gemini.api.key") ?? ""
- @Published var geminiModel = KeychainStore.get("gemini.model").flatMap { ["gemini-3.8-live", "gemini-live-2.5-flash-native-audio"].contains($0) ? $0 : nil } ?? "gemini-3.8-live"
+ @Published var geminiModel = KeychainStore.get("gemini.model").flatMap { ["gemini-4-live", "gemini-live-1"].contains($0) ? $0 : nil } ?? "gemini-4-live"
  @Published var geminiVoice = KeychainStore.get("gemini.voice") ?? "Kore"
  @Published var geminiConnected = false
  @Published var isSpeaking = false
@@ -629,18 +623,25 @@ import Foundation
  func approveAndRememberPendingAction() { approvePendingAction(remember: true) }
  func handleVoiceApproval(_ phrase: String) -> Bool {
   guard pendingAction != nil else { return false }
-  let normalized = phrase.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-  let reject = ["reject", "deny", "cancel", "no", "nahi", "nahin", "mat karo", "रद्द", "नहीं"]
+  let lowered = phrase.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+  let allowed = CharacterSet.alphanumerics.union(.whitespaces)
+  let cleaned = String(lowered.unicodeScalars.map { allowed.contains($0) ? Character($0) : " " })
+  let normalized = cleaned.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+  guard !normalized.isEmpty else { return false }
+
+  // Rejection is checked first so "no, don't approve" can never approve.
+  let reject = ["reject", "rejected", "deny", "denied", "cancel", "cancel it", "no", "nope",
+                "nahi", "nahin", "mat karo", "रद्द", "नहीं", "मत करो"]
   if reject.contains(where: { normalized == $0 || normalized.hasPrefix($0 + " ") }) {
    rejectPendingAction()
    return true
   }
-  let remember = ["approve always", "always approve", "remember approval", "hamesha approve", "hamesha manzoor", "हमेशा मंजूर"]
-  if remember.contains(where: { normalized.contains($0) }) {
-   approvePendingAction(remember: true)
-   return true
-  }
-  let approve = ["approve", "yes", "haan", "han", "manzoor", "मंजूर", "स्वीकृत", "कर दो", "हाँ"]
+
+  // A spoken "approved" is an explicit one-time confirmation for the one
+  // currently displayed pending action. No action is approved without a pending item.
+  let approve = ["approved", "approve", "approve it", "i approve", "yes", "yes approve",
+                 "haan", "han", "haan approve", "manzoor", "manzoor hai",
+                 "मंजूर", "मंजूर है", "स्वीकृत", "हाँ", "हां", "कर दो"]
   if approve.contains(where: { normalized == $0 || normalized.hasPrefix($0 + " ") }) {
    approvePendingAction()
    return true
