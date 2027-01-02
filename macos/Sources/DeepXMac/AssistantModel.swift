@@ -308,6 +308,59 @@ import Foundation
   catch { status = error.localizedDescription }
  }
  func stopMCP() { mcpServer?.stop(); mcpServer = nil; mcpRunning = false; status = "MCP server stopped. Existing token remains stored for the next start." }
+ func testMCPConnection() {
+  guard mcpRunning, !mcpToken.isEmpty else {
+   status = "Start the local MCP bridge before testing its connection."
+   return
+  }
+  let token = mcpToken
+  status = "Testing authenticated MCP connection on 127.0.0.1:8789…"
+  Task {
+   do {
+    func post(_ method: String, id: Int, params: [String: Any]) async throws -> [String: Any] {
+     let url = URL(string: "http://127.0.0.1:8789/mcp")!
+     var request = URLRequest(url: url)
+     request.httpMethod = "POST"
+     request.timeoutInterval = 10
+     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+     request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+     request.setValue("2026-07-28", forHTTPHeaderField: "MCP-Protocol-Version")
+     request.setValue(method, forHTTPHeaderField: "Mcp-Method")
+     request.httpBody = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": id, "method": method, "params": params])
+     let (data, response) = try await URLSession.shared.data(for: request)
+     guard let http = response as? HTTPURLResponse else {
+      throw NSError(domain: "DeepXMCP", code: 20, userInfo: [NSLocalizedDescriptionKey: "MCP returned an invalid HTTP response."])
+     }
+     let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+     guard http.statusCode == 200 else {
+      let detail = (object["error"] as? [String: Any])?["message"] as? String ?? String(data: data, encoding: .utf8) ?? "HTTP \(http.statusCode)"
+      throw NSError(domain: "DeepXMCP", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: detail])
+     }
+     if let error = object["error"] as? [String: Any] {
+      throw NSError(domain: "DeepXMCP", code: 21, userInfo: [NSLocalizedDescriptionKey: error["message"] as? String ?? "MCP JSON-RPC error."])
+     }
+     return object["result"] as? [String: Any] ?? [:]
+    }
+    let metadata: [String: Any] = ["io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                                   "io.modelcontextprotocol/clientInfo": ["name": "DeepX Jarvis self-test", "version": "1.0"],
+                                   "io.modelcontextprotocol/clientCapabilities": [:]]
+    let discovered = try await post("server/discover", id: 1, params: ["_meta": metadata])
+    let versions = discovered["supportedVersions"] as? [String] ?? []
+    guard versions.contains("2026-07-28") else {
+     throw NSError(domain: "DeepXMCP", code: 22, userInfo: [NSLocalizedDescriptionKey: "MCP discovery did not advertise protocol 2026-07-28."])
+    }
+    let listed = try await post("tools/list", id: 2, params: ["_meta": metadata])
+    let tools = listed["tools"] as? [[String: Any]] ?? []
+    guard !tools.isEmpty else {
+     throw NSError(domain: "DeepXMCP", code: 23, userInfo: [NSLocalizedDescriptionKey: "MCP connected but returned no tools."])
+    }
+    status = "MCP self-test passed: authenticated localhost connection, protocol 2026-07-28 and \(tools.count) tools discovered."
+   } catch {
+    status = "MCP connection test failed: " + error.localizedDescription
+   }
+  }
+ }
  func rotateMCPToken() {
   guard let mcpServer, mcpRunning else { status = "Start MCP before rotating its token."; return }
   mcpToken = mcpServer.rotateToken()
