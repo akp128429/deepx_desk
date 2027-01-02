@@ -118,7 +118,7 @@ final class LocalMCPServer {
         if let version = headers["mcp-protocol-version"], !supportedVersions.contains(version) {
             respond(fd, status: 400, body: ["jsonrpc": "2.0", "id": NSNull(),
                 "error": ["code": -32602, "message": "Unsupported MCP protocol version.",
-                          "data": ["supportedVersions": Array(supportedVersions).sorted().reversed()] ]])
+                          "data": ["supportedVersions": Array(supportedVersions).sorted(by: >)] ]])
             return
         }
 
