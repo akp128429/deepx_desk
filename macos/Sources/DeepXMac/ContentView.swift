@@ -114,6 +114,7 @@ struct ContentView: View {
       Text("Authenticated loopback endpoint: 127.0.0.1:8789/mcp").font(.caption).foregroundColor(.secondary)
       HStack {
        Button(model.mcpRunning ? "Stop MCP" : "Start MCP") { model.mcpRunning ? model.stopMCP() : model.startMCP() }
+       Button("Test connection") { model.testMCPConnection() }.disabled(!model.mcpRunning)
        Button("Copy client config") { model.copyMCPConfig() }.disabled(model.mcpToken.isEmpty)
        Button("Rotate token") { model.rotateMCPToken() }.disabled(!model.mcpRunning)
        Button("Revoke token", role: .destructive) { model.revokeMCPToken() }.disabled(model.mcpToken.isEmpty && !model.mcpRunning)
