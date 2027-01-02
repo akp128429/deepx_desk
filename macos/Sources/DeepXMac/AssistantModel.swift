@@ -19,7 +19,18 @@ import Foundation
  @Published var pendingAction: PendingAction? {
   didSet {
    pendingExpiryTask?.cancel()
-   guard let action = pendingAction else { return }
+   guard let action = pendingAction else {
+    // Stop the temporary approval listener as soon as the pending action is cleared.
+    if isListening {
+     voiceInput.stop()
+     isListening = false
+    }
+    return
+   }
+   // If Gemini Live is not connected, automatically listen only while an approval is pending.
+   // With Gemini Live connected, its existing input-transcription stream handles approval.
+   if !geminiConnected && !isListening { startListening() }
+   status = "Approval pending. Say “Approved” to execute once, or “Reject” to cancel."
    pendingExpiryTask = Task { @MainActor [weak self] in
     try? await Task.sleep(nanoseconds: 60_000_000_000)
     guard !Task.isCancelled, let self, self.pendingAction?.id == action.id else { return }
