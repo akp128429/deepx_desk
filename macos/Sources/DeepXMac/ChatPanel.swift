@@ -91,11 +91,13 @@ struct ChatPanel: View {
     }
 
     private func suggestion(_ value: String) -> some View {
-        Button(value) { draft = value; send() }.buttonStyle(.bordered)
+        Button(value) { send(value) }.buttonStyle(.bordered)
     }
 
-    private func send() {
-        let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func send() { send(draft) }
+
+    private func send(_ raw: String) {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return }
         model.command = value
         model.sendToGemini()
